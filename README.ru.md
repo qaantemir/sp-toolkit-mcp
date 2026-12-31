@@ -16,19 +16,14 @@
 
 ## Установка в OpenCode V2
 
-**1. Соберите сервер.** В корне этого репозитория выполните команды ниже.
-Понадобятся Linux, Node.js 24.x (от 24.15) или 26.x и npm.
+**Мы ещё не опубликовали `sp-toolkit-mcp@1.0.0` в npm.**
+Используйте конфигурацию ниже после официального выпуска в npm.
+Пока доступна [сборка из исходников](#быстрый-старт).
 
-```bash
-npm ci --ignore-scripts
-npm run build
-realpath dist/server.js
-```
-
-**2. Настройте OpenCode.** В проекте, где хотите использовать MCP, создайте
-`opencode.json`. Если файл уже есть, добавьте только `sp` в `mcp.servers`.
-Замените `/absolute/path/dist/server.js` на путь, который вывела последняя
-команда. Оставьте ссылки `{env:...}` как есть.
+**1. Настройте OpenCode.** Создайте `opencode.json` в своём проекте или
+добавьте только `sp` в существующий объект `mcp.servers`. Если установлены
+[Node.js и npm](#требования), OpenCode через `npx` автоматически скачает
+и запустит сервер.
 
 ```json
 {
@@ -39,9 +34,10 @@ realpath dist/server.js
         "type": "local",
         "protocol": "legacy",
         "codemode": false,
-        "command": ["node", "/absolute/path/dist/server.js"],
+        "timeout": { "startup": 120000 },
+        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.0.0"],
         "environment": {
-          "SP_SYNC_URL": "{env:SP_SYNC_URL}",
+          "SP_SYNC_URL": "https://sync.super-productivity.com",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
           "SP_ENCRYPTION_PASSWORD": "{env:SP_ENCRYPTION_PASSWORD}",
           "SP_MODE": "read-only",
@@ -53,19 +49,13 @@ realpath dist/server.js
 }
 ```
 
-**3. Запустите OpenCode** из этого проекта в Bash. По запросу введите полный
-токен SuperSync и пароль шифрования синхронизации. Ввод скрыт. Если у вас
-свой сервер SuperSync, укажите его доверенный базовый HTTPS-адрес.
+**2. Настройте доступ.** В окружении OpenCode должны быть доступны
+`SP_SYNC_TOKEN` (полный токен SuperSync) и `SP_ENCRYPTION_PASSWORD`
+(пароль E2EE). Оставьте ссылки `{env:...}` в файле как есть. Если у вас
+свой сервер SuperSync, до подключения замените `SP_SYNC_URL` на его
+доверенный базовый HTTPS-адрес.
 
-```bash
-export SP_SYNC_URL=https://sync.super-productivity.com
-read -rsp 'Токен синхронизации: ' SP_SYNC_TOKEN; echo
-read -rsp 'Пароль E2EE: ' SP_ENCRYPTION_PASSWORD; echo
-export SP_SYNC_TOKEN SP_ENCRYPTION_PASSWORD
-opencode --standalone
-```
-
-**4. Проверьте подключение.** Введите `/mcps`, дождитесь подключения `sp`
+**3. Проверьте подключение.** Введите `/mcps`, дождитесь подключения `sp`
 и попросите агента: «Вызови `sp_sync_status` с `{}` и покажи текущий номер
 последовательности». По умолчанию доступны 52 инструмента только для чтения.
 [Диагностика и установка из релиза](docs/ru/clients.md#opencode-v2).

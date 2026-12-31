@@ -15,19 +15,13 @@ with or supported by the Super Productivity team.
 
 ## Install in OpenCode V2
 
-**1. Build the server.** From the root of this repository on Linux, using
-Node.js 24.15+ (24.x) or 26.x and npm, run:
+**The project has not yet published `sp-toolkit-mcp@1.0.0` to npm.**
+Use the configuration below after the official npm release. For now, see
+[Build from source](#quick-start).
 
-```bash
-npm ci --ignore-scripts
-npm run build
-realpath dist/server.js
-```
-
-**2. Configure OpenCode.** In the project where you want to use MCP, create
-`opencode.json` or merge `sp` into the existing `mcp.servers` object.
-Replace `/absolute/path/dist/server.js` with the path printed above.
-Keep the `{env:...}` references as written.
+**1. Configure OpenCode.** Create `opencode.json` in your project or add
+only `sp` to the existing `mcp.servers` object. With [Node.js and npm](#requirements)
+installed, OpenCode runs `npx` to download and start the server automatically.
 
 ```json
 {
@@ -38,9 +32,10 @@ Keep the `{env:...}` references as written.
         "type": "local",
         "protocol": "legacy",
         "codemode": false,
-        "command": ["node", "/absolute/path/dist/server.js"],
+        "timeout": { "startup": 120000 },
+        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.0.0"],
         "environment": {
-          "SP_SYNC_URL": "{env:SP_SYNC_URL}",
+          "SP_SYNC_URL": "https://sync.super-productivity.com",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
           "SP_ENCRYPTION_PASSWORD": "{env:SP_ENCRYPTION_PASSWORD}",
           "SP_MODE": "read-only",
@@ -52,19 +47,12 @@ Keep the `{env:...}` references as written.
 }
 ```
 
-**3. Start OpenCode** from that project in Bash. Enter your full SuperSync
-token and sync encryption password at the hidden prompts. For self-hosted
-SuperSync, replace the URL with your trusted HTTPS base URL.
+**2. Provide credentials.** Make `SP_SYNC_TOKEN` (full SuperSync token) and
+`SP_ENCRYPTION_PASSWORD` (E2EE password) available in OpenCode's environment.
+Keep the `{env:...}` references in the file. If you self-host SuperSync,
+replace `SP_SYNC_URL` with your trusted HTTPS base URL before connecting.
 
-```bash
-export SP_SYNC_URL=https://sync.super-productivity.com
-read -rsp 'Sync token: ' SP_SYNC_TOKEN; echo
-read -rsp 'E2EE password: ' SP_ENCRYPTION_PASSWORD; echo
-export SP_SYNC_TOKEN SP_ENCRYPTION_PASSWORD
-opencode --standalone
-```
-
-**4. Check the connection.** Run `/mcps`, wait for `sp` to connect, then
+**3. Check the connection.** Run `/mcps`, wait for `sp` to connect, then
 ask: “Call `sp_sync_status` with `{}` and report the current sequence number.”
 The default profile exposes 52 read-only tools. [Troubleshooting and release installation](docs/en/clients.md#opencode-v2).
 
