@@ -37,7 +37,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@angular/compiler": "22.3.2",
+    "@angular/compiler": "22.3.4",
     "@angular/core": "22.3.2",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@ngrx/entity": "22.0.1",
