@@ -1,4 +1,4 @@
-# supersync-mcp · готовность к выпуску
+# sp-toolkit-mcp · готовность к выпуску
 
 [English](../en/readiness-report.md) · [Документация](README.md)
 

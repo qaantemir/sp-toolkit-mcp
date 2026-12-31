@@ -1,4 +1,4 @@
-name: supersync-mcp-lab
+name: sp-toolkit-mcp-lab
 services:
   db:
     image: postgres:16-alpine
@@ -11,7 +11,7 @@ services:
       retries: 20
   server:
     networks: [default, loopback]
-    image: supersync-mcp-lab:6104ba7
+    image: sp-toolkit-mcp-lab:6104ba7
     pull_policy: never
     depends_on:
       db:

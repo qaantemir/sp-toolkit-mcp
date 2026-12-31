@@ -14,7 +14,7 @@ to start, 2 = invalid command or configuration, 3 = diagnostic failure or confli
 |`queue status`|Local queue head and timer (active/idle), disabled in read-only mode. Use `doctor` to [compare against the journal](upgrade.md).|
 |`sync status`, `doctor`, `diagnostics export`|The same short report: journal read, E2EE, replay and queue reconciliation|
 
-`supersync-mcp diagnostics export > report.json` does not send operations. In write mode
+`sp-toolkit-mcp diagnostics export > report.json` does not send operations. In write mode
 opening the queue can create a local database. A slot check does not replace a full SQLite
 integrity check. `observed` means the journal contains the ID, not that the business outcome
 was confirmed. On `conflict`, stop writing and compare changes with SP. Do not clear the

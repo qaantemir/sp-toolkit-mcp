@@ -9,7 +9,7 @@ Report security issues privately (SECURITY.md).
 Не прикладывайте секреты, ID аккаунтов и устройств, личные данные, содержимое
 операций, логи и экспорты. Об уязвимостях сообщайте приватно (SECURITY.ru.md).
 
-- Versions / Версии supersync-mcp, Super Productivity, Node.js:
+- Versions / Версии sp-toolkit-mcp, Super Productivity, Node.js:
 - OS, MCP client and version / ОС, клиент MCP и версия:
 - Cloud or server version, schema if known / Облако или версия сервера и известная схема:
 - Mode, profile, sync direction and tool / Режим, профиль, направление обмена и инструмент:

@@ -9,7 +9,7 @@ export async function diagnose(args: string[], env: NodeJS.ProcessEnv) {
   if (!commands.includes(command) || args.some(a => !a || a.includes(' ')))
     return { status: 2, output: 'INVALID_ARGUMENTS' };
   if (command === '--version') return { status: 0, output: version };
-  if (command === '--help') return { status: 0, output: `supersync-mcp [${commands.join(' | ')}]` };
+  if (command === '--help') return { status: 0, output: `sp-toolkit-mcp [${commands.join(' | ')}]` };
   if (command === 'compatibility')
     return { status: 0, output: { ...runtime, upstream: '20.4.0', schema: 4, remoteChecked: false } };
   try {

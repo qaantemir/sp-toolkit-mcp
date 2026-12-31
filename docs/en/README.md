@@ -1,4 +1,4 @@
-# supersync-mcp · Documentation
+# sp-toolkit-mcp · Documentation
 
 [Русский](../ru/README.md) · [Project home](../../README.md)
 

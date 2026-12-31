@@ -15,7 +15,7 @@
 |`queue status`|Локальная голова очереди и таймер (active/idle); в read-only — disabled. [Сверка с журналом](upgrade.md) выполняется через `doctor`.|
 |`sync status`, `doctor`, `diagnostics export`|Одинаковый краткий отчёт: чтение журнала, E2EE, replay и сопоставление очереди|
 
-`supersync-mcp diagnostics export > report.json` не отправляет операции.
+`sp-toolkit-mcp diagnostics export > report.json` не отправляет операции.
 В режиме записи открытие очереди может создать локальную БД. Проверка слота
 не заменяет полную проверку целостности SQLite. `observed` означает наличие
 ID в журнале, не подтверждение бизнес-результата. При `conflict` остановите

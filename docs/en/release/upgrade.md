@@ -2,6 +2,8 @@
 
 [Русский](../../ru/release/upgrade.md) · [Documentation](../README.md)
 
+When switching from `supersync-mcp` to `sp-toolkit-mcp`, stop the old process. An existing `~/.local/state/supersync-mcp` is reused in place, including the queue and timer. New installs use `~/.local/state/sp-toolkit-mcp`. If both exist, set `SP_STATE_DIR` explicitly. Set it to the actual path before backup.
+
 Follow the same backup steps for beta→RC. The local database format is unchanged. For
 `427c6512` → `cd684502`, six [installed upgrade scenarios](upgrade-test.md) passed, including
 a lost response, two crashes, rollback before writing and a stale backup.
@@ -9,14 +11,14 @@ a lost response, two crashes, rollback before writing and a stale backup.
 For RC → 1.0.0 or a direct upgrade from alpha.3 → 1.0.0, also preserve the original
 `SP_CLIENT_ID`, mode, profile and connection settings. Stop clients and keep the original tgz
 and its SHA-256. Record the queue and timer state. Stop all MCP processes, including automatic
-restarts. Copy **all of** `SP_STATE_DIR` (default `~/.local/state/supersync-mcp`) to a new
+restarts. Copy **all of** `SP_STATE_DIR` (default `~/.local/state/sp-toolkit-mcp`) to a new
 private directory, including SQLite journal/WAL files if present. On Linux, with processes
 stopped:
 
 ```sh
 umask 077
 backup=$(mktemp -d "$HOME/supersync-backup.XXXXXXXX") || exit 1
-cp -a -- "${SP_STATE_DIR:-$HOME/.local/state/supersync-mcp}/." "$backup/" || exit 1
+cp -a -- "${SP_STATE_DIR:?}/." "$backup/" || exit 1
 ```
 
 Keep the URL, `SP_CLIENT_ID`, token, password and mode in a secure store. Changing the token

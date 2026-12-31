@@ -40,7 +40,7 @@ jobs:
             if [[ "$file" == vendor/supersync-http-* ]]; then package=shared-schema; fi
             cmp "$file" "$SP_ROOT/packages/$package/src/${file#vendor/}"
           done
-      - run: docker build -t supersync-mcp-lab:6104ba7 -f "$SP_ROOT/packages/super-sync-server/Dockerfile" "$SP_ROOT"
+      - run: docker build -t sp-toolkit-mcp-lab:6104ba7 -f "$SP_ROOT/packages/super-sync-server/Dockerfile" "$SP_ROOT"
       - if: inputs.web
         working-directory: upstream
         run: |

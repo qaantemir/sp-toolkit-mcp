@@ -5,7 +5,7 @@
 These steps are for the owner after a separate decision to publish. You need Git, GitHub CLI
 authenticated with github.com, Node.js 26, npm 11.20.0, Gitleaks 8.28.0 and `sha256sum`. Run
 the blocks in one Bash session. Replace **placeholders** in angle brackets. Start only in the
-prepared separate `supersync-mcp-public` repository on `main`. Never push the original
+single working `sp-toolkit-mcp` repository on `main`. Never push the original
 development tree and its history.
 
 ## 1. Verify the local copy
@@ -13,7 +13,7 @@ development tree and its history.
 ```bash
 set -euo pipefail
 export NODE_TLS_REJECT_UNAUTHORIZED=1 npm_config_strict_ssl=true
-cd '<path-to-supersync-mcp-public>'
+cd '<path-to-sp-toolkit-mcp>'
 git rev-parse --show-toplevel
 git status --short --branch
 git remote -v
@@ -24,7 +24,7 @@ test "$(git branch --show-current)" = main
 test -z "$(git status --porcelain)"
 test -z "$(git remote)"
 test "$(git for-each-ref --format='%(refname)')" = refs/heads/main
-test "$(git rev-list --count --all)" = 6
+git rev-list --count --all
 rev=$(git rev-parse HEAD)
 git rev-parse HEAD^
 test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' docs/{en,ru}/release/public-release-readiness.md)"
@@ -38,7 +38,7 @@ stage=$(mktemp -d)
 git archive "$rev" | tar -x -C "$stage"
 gitleaks dir --redact=100 "$stage"
 unpacked=$(mktemp -d)
-tar -xzf "$bundle/supersync-mcp-1.0.0.tgz" -C "$unpacked"
+tar -xzf "$bundle/sp-toolkit-mcp-1.0.0.tgz" -C "$unpacked"
 gitleaks dir --redact=100 "$unpacked"
 gitleaks dir --redact=100 "$bundle"
 npm ci --ignore-scripts
@@ -49,15 +49,14 @@ sha256sum -c docs/release/api-1.0.sha256
 npm test
 npm audit
 npm run test:pack
-cmp supersync-mcp-1.0.0.tgz "$bundle/supersync-mcp-1.0.0.tgz"
+cmp sp-toolkit-mcp-1.0.0.tgz "$bundle/sp-toolkit-mcp-1.0.0.tgz"
 node scripts/registry-test.mjs
 git status --short
 test -z "$(git status --porcelain)"
 ```
 
 Compare `rev` with the handoff record and verify `HEAD^` and **both** SHA-256 values against
-the [report](public-release-readiness.md). The prepared history contains six commits: source,
-initial report, bilingual documentation with its generators, updated reports, the symmetric directory layout and its verification report. Only the two reports change in the final commit. Stop and investigate any
+the [report](public-release-readiness.md). Only the two reports change in the final commit. Stop and investigate any
 difference, new finding or unexpected ref. Fresh clones do not include the bundle.
 `node scripts/release-dry-run.mjs` creates a new directory, builds the tgz twice, combines
 both release notes and generates CycloneDX with a new timestamp and serial number. Compare
@@ -70,7 +69,7 @@ an existing repository or automatically add a README, license, `.gitignore` or i
 
 ```bash
 owner='<OWNER>'
-repo="$owner/supersync-mcp"
+repo="$owner/sp-toolkit-mcp"
 gh auth status
 gh repo create "$repo" --public \
   --description 'Independent stdio MCP server for Super Productivity via encrypted SuperSync. Read-only by default, with opt-in writes.'
@@ -134,7 +133,7 @@ git config --local user.email '<GITHUB_NOREPLY_ADDRESS>'
 test "$(git rev-parse HEAD)" = "$rev"
 test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$rev"
 test -z "$(git ls-remote origin refs/tags/v1.0.0)"
-git tag -a v1.0.0 "$rev" -m 'supersync-mcp 1.0.0'
+git tag -a v1.0.0 "$rev" -m 'sp-toolkit-mcp 1.0.0'
 test "$(git rev-parse 'v1.0.0^{commit}')" = "$rev"
 git cat-file -p v1.0.0
 git cat-file -p v1.0.0 | gitleaks stdin --redact=100
@@ -142,8 +141,8 @@ gitleaks git --log-opts='--all --full-history' --redact=100 .
 git push origin refs/tags/v1.0.0
 (cd "$bundle" && sha256sum -c SHA256SUMS)
 gh release create v1.0.0 --repo "$repo" --verify-tag --draft \
-  --title 'supersync-mcp 1.0.0' --notes-file "$bundle/release-notes.md" \
-  "$bundle/supersync-mcp-1.0.0.tgz" "$bundle/SHA256SUMS" "$bundle/sbom.cdx.json"
+  --title 'sp-toolkit-mcp 1.0.0' --notes-file "$bundle/release-notes.md" \
+  "$bundle/sp-toolkit-mcp-1.0.0.tgz" "$bundle/SHA256SUMS" "$bundle/sbom.cdx.json"
 gh release view v1.0.0 --repo "$repo"
 ```
 
@@ -161,14 +160,14 @@ fresh=$(mktemp -d)
 gh release download v1.0.0 --repo "$repo" --dir "$fresh"
 cmp "$bundle/SHA256SUMS" "$fresh/SHA256SUMS"
 url=$(gh release view v1.0.0 --repo "$repo" --json assets \
-  --jq '.assets[] | select(.name == "supersync-mcp-1.0.0.tgz") | .url')
+  --jq '.assets[] | select(.name == "sp-toolkit-mcp-1.0.0.tgz") | .url')
 test -n "$url"
 (
   cd "$fresh"
   sha256sum -c SHA256SUMS
-  npx --yes --ignore-scripts --package="$url" -- supersync-mcp --version
-  npm install --ignore-scripts ./supersync-mcp-1.0.0.tgz
-  ./node_modules/.bin/supersync-mcp compatibility
+  npx --yes --ignore-scripts --package="$url" -- sp-toolkit-mcp --version
+  npm install --ignore-scripts ./sp-toolkit-mcp-1.0.0.tgz
+  ./node_modules/.bin/sp-toolkit-mcp compatibility
 )
 ```
 
@@ -178,7 +177,7 @@ These network steps require a published release.
 
 ## 6. npm requires a separate future decision
 
-The name is not reserved. First check `npm whoami`, `npm view supersync-mcp` and your right to
+The name is not reserved. First check `npm whoami`, `npm view sp-toolkit-mcp` and your right to
 the name. The current `private: true` prevents publication. Only after separate approval,
 check access, 2FA or Trusted Publishing, remove `private`, supply actual
 repository/bugs/homepage values, update the lockfile, obtain review and **rebuild and
@@ -189,7 +188,7 @@ hash. For an approved npm archive:
 npm publish --dry-run --ignore-scripts --access public '<approved-npm-archive.tgz>'
 # Only with separate approval from the owner:
 npm publish --ignore-scripts --access public '<approved-npm-archive.tgz>'
-npx --yes --ignore-scripts --package=supersync-mcp@1.0.0 -- supersync-mcp --version
+npx --yes --ignore-scripts --package=sp-toolkit-mcp@1.0.0 -- sp-toolkit-mcp --version
 ```
 
 Active workflows do not publish packages and do not create releases.

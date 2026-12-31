@@ -41,7 +41,7 @@ node scripts/catalog.mjs "$sp" --ru > docs/ru/research/operation-catalog.md
 В одноразовой изолированной VM с Docker Compose, после checkout выше:
 
 ```sh
-docker build -t supersync-mcp-lab:6104ba7 -f "$sp/packages/super-sync-server/Dockerfile" "$sp"
+docker build -t sp-toolkit-mcp-lab:6104ba7 -f "$sp/packages/super-sync-server/Dockerfile" "$sp"
 export LAB_DB_PASSWORD=$(openssl rand -hex 32)
 export LAB_JWT_SECRET=$(openssl rand -hex 32)
 docker compose up -d --wait --wait-timeout 180

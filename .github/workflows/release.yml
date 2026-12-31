@@ -26,7 +26,7 @@ jobs:
         run: |
           dir=$(node scripts/release-dry-run.mjs | awk 'NR == 1 {print $1}')
           test -d "$dir"
-          cmp supersync-mcp-1.0.0.tgz "$dir/supersync-mcp-1.0.0.tgz"
+          cmp sp-toolkit-mcp-1.0.0.tgz "$dir/sp-toolkit-mcp-1.0.0.tgz"
           cd "$dir"
           sha256sum -c SHA256SUMS
           echo "bundle=$dir" >> "$GITHUB_ENV"

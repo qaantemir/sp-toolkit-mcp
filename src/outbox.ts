@@ -60,12 +60,20 @@ function privateFile(file: Stats, uid: number) {
 }
 
 // One unconfirmed head per device: no successor can safely reuse its clock.
+export function defaultStateDir(home: string) {
+  const root = join(home, '.local', 'state');
+  const legacy = join(root, 'supersync-mcp');
+  const current = join(root, 'sp-toolkit-mcp');
+  if (!lstatSync(legacy, { throwIfNoEntry: false })) return current;
+  requireValid(!lstatSync(current, { throwIfNoEntry: false }), 'CONFIG');
+  return legacy;
+}
+
 export function outbox(env: NodeJS.ProcessEnv, origin: string) {
   const password = env.SP_ENCRYPTION_PASSWORD ?? '';
   requireValid(password.trim() && env.SP_CLIENT_ID && env.SP_SYNC_TOKEN, 'CONFIG');
   const writable = env.SP_MODE === 'read-write';
   const destructive = env.SP_ALLOW_DESTRUCTIVE_OPERATIONS === 'true';
-  const dir = env.SP_STATE_DIR ?? join(homedir(), '.local', 'state', 'supersync-mcp');
   const key = createHash('sha256')
     .update(JSON.stringify([origin, env.SP_CLIENT_ID]))
     .digest('hex');
@@ -78,6 +86,7 @@ export function outbox(env: NodeJS.ProcessEnv, origin: string) {
     requireValid(uid !== undefined && constants.O_NOFOLLOW, 'CONFIG');
     let path: string;
     try {
+      const dir = env.SP_STATE_DIR ?? defaultStateDir(homedir());
       path = join(privateDirectory(dir, uid), 'pending.sqlite');
     } catch {
       throw Error('CONFIG');

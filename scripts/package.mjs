@@ -26,10 +26,10 @@ execFileSync(
   ['install', '--prefix', dir, '--ignore-scripts', '--no-audit', '--no-fund', resolve(pack.filename)],
   { stdio: 'inherit' },
 );
-const entry = resolve(dir, 'node_modules/.bin/supersync-mcp');
+const entry = resolve(dir, 'node_modules/.bin/sp-toolkit-mcp');
 assert.ok(readFileSync(entry, 'utf8').startsWith('#!/usr/bin/env node'));
 for (const {path} of pack.files) {
-  const contents=readFileSync(resolve(dir,'node_modules/supersync-mcp',path));
+  const contents=readFileSync(resolve(dir,'node_modules/sp-toolkit-mcp',path));
   assert.ok(contents.equals(readFileSync(path)),path);
   assert.ok(!/-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|eyJ[\w-]{20,}\.[\w-]{16,}\.[\w-]{16,}/.test(contents.toString()),path);
 }

@@ -18,7 +18,7 @@ python3 -m http.server 4242 --bind 127.0.0.1 \
 ```
 
 ```sh
-# From the supersync-mcp root
+# From the sp-toolkit-mcp root
 NODE_TLS_REJECT_UNAUTHORIZED=1 \
   node scripts/browser.mjs "$sp" --multi-web
 ```

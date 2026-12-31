@@ -50,7 +50,7 @@ try {
   execFileSync('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--strict-ssl',
     '--prefix', root, tgz]);
   assert.equal(createHash('sha256').update(readFileSync(tgz)).digest('hex'), sha256);
-  const entry = resolve(root, 'node_modules/supersync-mcp/dist/server.js');
+  const entry = resolve(root, 'node_modules/sp-toolkit-mcp/dist/server.js');
   const bundle = resolve(root, 'encryption.mjs');
   buildSync({ stdin: { contents: `export { encrypt } from './vendor/encryption';
     export { outbox } from './src/outbox';`, resolveDir: process.cwd() }, platform: 'node', bundle: true,
@@ -348,7 +348,7 @@ try {
       const timer = await local('get_active_timer', {});
       let draftOK;
       if (allowed && id === '34') {
-        const store = outbox({ ...env, SP_STATE_DIR: resolve(dir, '.local/state/supersync-mcp') }, `${url}/api/sync/ops`);
+        const store = outbox({ ...env, SP_STATE_DIR: resolve(dir, '.local/state/sp-toolkit-mcp') }, `${url}/api/sync/ops`);
         const draft = (await store.load())?.value;
         draftOK = draft?.prepared === true && draft.intent.name === 'create_task' &&
           draft.intent.input.title === 'Буёк' && draft.intent.input.projectId === alpha &&
@@ -408,7 +408,7 @@ try {
       await reader.close();
       proxy?.close();
       proxy = undefined;
-      const stateDir = resolve(dir, '.local/state/supersync-mcp');
+      const stateDir = resolve(dir, '.local/state/sp-toolkit-mcp');
       if (id === '35' && !deliveryVerified && existsSync(stateDir)) {
         const evidence = mkdtempSync(resolve(tmpdir(), 'sp-disputed-'));
         renameSync(stateDir, resolve(evidence, 'outbox'));

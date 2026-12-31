@@ -1,4 +1,4 @@
-# Работа над supersync-mcp
+# Работа над sp-toolkit-mcp
 
 [English](AGENTS.md) · [Документация](docs/ru/README.md)
 

@@ -1,6 +1,8 @@
-# supersync-mcp 1.0.0
+# sp-toolkit-mcp 1.0.0
 
 [English](../../en/release/notes-1.0.0.md) · [Документация](../README.md)
+
+После переименования `supersync-mcp` в `sp-toolkit-mcp` остановите старый процесс. Существующий `~/.local/state/supersync-mcp` используется на месте, включая очередь и таймер. Для новой установки используется `~/.local/state/sp-toolkit-mcp`. Если есть оба каталога, укажите `SP_STATE_DIR` явно. Перед резервным копированием задайте эту переменную равной фактическому пути.
 
 Первый выпуск независимого stdio MCP-сервера для Super Productivity на
 GitHub. Сервер работает напрямую с SuperSync, расшифровывает журнал локально
@@ -20,12 +22,12 @@ Linux, Node.js 24 (для Angular используйте 24.15+) и 26, Super Pr
 
 ```sh
 sha256sum -c SHA256SUMS
-npm install --ignore-scripts ./supersync-mcp-1.0.0.tgz
-./node_modules/.bin/supersync-mcp --version
+npm install --ignore-scripts ./sp-toolkit-mcp-1.0.0.tgz
+./node_modules/.bin/sp-toolkit-mcp --version
 ```
 
 Для запуска по ссылке подставьте фактический HTTPS-адрес вложения в
-`npx --yes --ignore-scripts --package=<release-tgz-url> -- supersync-mcp`.
+`npx --yes --ignore-scripts --package=<release-tgz-url> -- sp-toolkit-mcp`.
 Команда не проверяет отдельный файл SHA-256. Зависимости устанавливает npm.
 Для сборки из исходников выполните `npm ci --ignore-scripts`, затем `npm run build`.
 

@@ -103,7 +103,7 @@ ID, названия и флаги, включая архивные проект
       "sp": {
         "type": "local",
         "protocol": "legacy",
-        "command": ["node", "/absolute/path/node_modules/.bin/supersync-mcp"],
+        "command": ["node", "/absolute/path/node_modules/.bin/sp-toolkit-mcp"],
         "environment": {
           "SP_SYNC_URL": "{env:SP_SYNC_URL}",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -123,7 +123,7 @@ ID, названия и флаги, включая архивные проект
 mcp_servers:
   sp:
     command: node
-    args: [/absolute/path/node_modules/.bin/supersync-mcp]
+    args: [/absolute/path/node_modules/.bin/sp-toolkit-mcp]
     env:
       SP_SYNC_URL: "${SP_SYNC_URL}"
       SP_SYNC_TOKEN: "${SP_SYNC_TOKEN}"

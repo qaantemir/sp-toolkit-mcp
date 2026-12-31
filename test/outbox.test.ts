@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import {
   chmodSync,
   linkSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -15,7 +16,22 @@ import { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { buildSync } from 'esbuild';
 import { expect, test } from 'vitest';
-import { outbox } from '../src/outbox';
+import { defaultStateDir, outbox } from '../src/outbox';
+
+test('reuse legacy state without silently choosing between two queues', () => {
+  const home = mkdtempSync(join(tmpdir(), 'state-'));
+  try {
+    const current = join(home, '.local/state/sp-toolkit-mcp');
+    const legacy = join(home, '.local/state/supersync-mcp');
+    expect(defaultStateDir(home)).toBe(current);
+    mkdirSync(legacy, { recursive: true });
+    expect(defaultStateDir(home)).toBe(legacy);
+    mkdirSync(current);
+    expect(() => defaultStateDir(home)).toThrow('CONFIG');
+  } finally {
+    rmSync(home, { recursive: true });
+  }
+});
 
 const origin = 'https://synthetic.invalid/api/sync/ops';
 test('a stopped timer and its pending operation settle atomically across restarts', async ({

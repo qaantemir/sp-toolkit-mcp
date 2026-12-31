@@ -1,6 +1,8 @@
-# supersync-mcp 1.0.0
+# sp-toolkit-mcp 1.0.0
 
 [Русский](../../ru/release/notes-1.0.0.md) · [Documentation](../README.md)
+
+When switching from `supersync-mcp` to `sp-toolkit-mcp`, stop the old process. An existing `~/.local/state/supersync-mcp` is reused in place, including the queue and timer. New installs use `~/.local/state/sp-toolkit-mcp`. If both exist, set `SP_STATE_DIR` explicitly. Set it to the actual path before backup.
 
 First GitHub release of the independent stdio MCP server for
 Super Productivity. It talks directly to SuperSync, decrypts the journal
@@ -20,12 +22,12 @@ with the release report in the tagged source, then run:
 
 ```sh
 sha256sum -c SHA256SUMS
-npm install --ignore-scripts ./supersync-mcp-1.0.0.tgz
-./node_modules/.bin/supersync-mcp --version
+npm install --ignore-scripts ./sp-toolkit-mcp-1.0.0.tgz
+./node_modules/.bin/sp-toolkit-mcp --version
 ```
 
 Alternatively, substitute the actual HTTPS asset URL in
-`npx --yes --ignore-scripts --package=<release-tgz-url> -- supersync-mcp`.
+`npx --yes --ignore-scripts --package=<release-tgz-url> -- sp-toolkit-mcp`.
 This command does not check the separate SHA-256 manifest. npm resolves
 dependencies; the source checkout supports `npm ci --ignore-scripts`
 followed by `npm run build`.

@@ -23,7 +23,7 @@ asset URL once available; do not use the literal placeholder.
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 120000 },
-        "command": ["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "supersync-mcp"],
+        "command": ["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"],
         "environment": {
           "SP_SYNC_URL": "{env:SP_SYNC_URL}",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -38,7 +38,7 @@ asset URL once available; do not use the literal placeholder.
 ```
 
 For a verified local installation replace `command` with
-`["node", "/absolute/path/node_modules/.bin/supersync-mcp"]`, or use
+`["node", "/absolute/path/node_modules/.bin/sp-toolkit-mcp"]`, or use
 `["node", "/absolute/path/dist/server.js"]` for source builds.
 [OpenCode V2](https://opencode.ai/docs/mcp-servers) defaults to protocol
 `auto` and Code Mode. `legacy` skips a discovery probe. It is optional;
@@ -64,7 +64,7 @@ Use the actual absolute installed path.
 mcp_servers:
   sp:
     command: node
-    args: ["/absolute/path/node_modules/.bin/supersync-mcp"]
+    args: ["/absolute/path/node_modules/.bin/sp-toolkit-mcp"]
     env:
       SP_SYNC_URL: "${SP_SYNC_URL}"
       SP_SYNC_TOKEN: "${SP_SYNC_TOKEN}"
@@ -85,7 +85,7 @@ client-specific. Alternatively use `npx` with the remaining OpenCode command
 elements as separate arguments, or use the equivalent npm command:
 
 ```json
-["npm", "exec", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "supersync-mcp"]
+["npm", "exec", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"]
 ```
 
 Use the compiled `.tgz`, not a GitHub source archive or `git+https` checkout.
@@ -143,7 +143,7 @@ the name or task order. If the choice is ambiguous, ask for the ID. For a local 
 ## Historical alpha.3 checks
 
 Final check: `RUN_SP_CLIENTS=1 RUN_SP_LAB=1 npm run test:pack` with `SP_LAB_ENTRY` pointing to
-the installed `node_modules/.bin/supersync-mcp`. All 4 client and 12 lab tests passed. The
+the installed `node_modules/.bin/sp-toolkit-mcp`. All 4 client and 12 lab tests passed. The
 calls are listed below. Discovery does not count as invoking each command.
 
 [Four scenarios](../../test/clients.test.ts) test both clients in `read-only` and `read-write`

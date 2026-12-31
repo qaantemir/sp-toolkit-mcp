@@ -44,7 +44,7 @@ function failure(error: unknown) {
 export function createServer(config: NodeJS.ProcessEnv) {
   const env = { ...config };
   const server = new Server(
-    { name: 'supersync-mcp', version },
+    { name: 'sp-toolkit-mcp', version },
     { capabilities: { tools: {} } },
   );
   const pull = connect(env);

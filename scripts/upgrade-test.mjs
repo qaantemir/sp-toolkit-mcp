@@ -60,14 +60,15 @@ const proxy = createServer((req, res) => {
   upstream.on('error', () => res.destroy());
   req.pipe(upstream);
 });
+const packageName = version => version === '1.0.0' ? 'sp-toolkit-mcp' : 'supersync-mcp';
 function install(version) {
-  const dir = resolve(root, version), file = resolve(`supersync-mcp-${version}.tgz`);
+  const dir = resolve(root, version), file = resolve(`${packageName(version)}-${version}.tgz`);
   execFileSync('npm', ['install', '--prefix', dir, '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', file], {
     env: { ...process.env, NODE_TLS_REJECT_UNAUTHORIZED: '1', npm_config_strict_ssl: 'true' }, stdio: 'inherit',
   });
-  assert.equal(JSON.parse(readFileSync(resolve(dir, 'node_modules/supersync-mcp/package.json'))).version, version);
+  assert.equal(JSON.parse(readFileSync(resolve(dir, 'node_modules', packageName(version), 'package.json'))).version, version);
   console.log(version, createHash('sha256').update(readFileSync(file)).digest('hex'));
-  return resolve(dir, 'node_modules/.bin/supersync-mcp');
+  return resolve(dir, 'node_modules/.bin', packageName(version));
 }
 async function seed(path, body, token) {
   const response = await fetch(`${lab}/api/${path}`, { method: 'POST', redirect: 'error',
@@ -78,7 +79,7 @@ async function seed(path, body, token) {
 }
 try {
   for (const version of [from, to]) {
-    assert(statSync(resolve(`supersync-mcp-${version}.tgz`), { throwIfNoEntry: false })?.isFile(),
+    assert(statSync(resolve(`${packageName(version)}-${version}.tgz`), { throwIfNoEntry: false })?.isFile(),
       `Missing local package: ${version}`);
   }
   const source = install(from), target = install(to);

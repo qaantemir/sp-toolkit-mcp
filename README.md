@@ -1,8 +1,8 @@
-# supersync-mcp
+# SP Toolkit MCP (Super Productivity Toolkit MCP)
 
 [Русский](README.ru.md) · [Documentation](docs/en/README.md) · [Client setup](docs/en/clients.md) · [Tool reference](docs/en/tools-reference.md) · [Security](SECURITY.md)
 
-`supersync-mcp` is an independent, local MCP server for people who use
+`sp-toolkit-mcp` is an independent, local MCP server for people who use
 [Super Productivity](https://github.com/super-productivity/super-productivity).
 Ask an MCP client what's overdue, review your worklog, or let it make a
 specific change. It reads the encrypted SuperSync journal and starts in
@@ -12,6 +12,61 @@ The upstream [hosted Capture MCP](https://github.com/super-productivity/super-pr
 accepts a limited capture token to create tasks. This project needs a **full
 sync token** and the **E2EE password** even to read. It is not affiliated
 with or supported by the Super Productivity team.
+
+## Install in OpenCode V2
+
+**1. Build the server.** From the root of this repository on Linux, using
+Node.js 24.15+ (24.x) or 26.x and npm, run:
+
+```bash
+npm ci --ignore-scripts
+npm run build
+realpath dist/server.js
+```
+
+**2. Configure OpenCode.** In the project where you want to use MCP, create
+`opencode.json` or merge `sp` into the existing `mcp.servers` object.
+Replace `/absolute/path/dist/server.js` with the path printed above.
+Keep the `{env:...}` references as written.
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "sp": {
+        "type": "local",
+        "protocol": "legacy",
+        "codemode": false,
+        "command": ["node", "/absolute/path/dist/server.js"],
+        "environment": {
+          "SP_SYNC_URL": "{env:SP_SYNC_URL}",
+          "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
+          "SP_ENCRYPTION_PASSWORD": "{env:SP_ENCRYPTION_PASSWORD}",
+          "SP_MODE": "read-only",
+          "NODE_TLS_REJECT_UNAUTHORIZED": "1"
+        }
+      }
+    }
+  }
+}
+```
+
+**3. Start OpenCode** from that project in Bash. Enter your full SuperSync
+token and sync encryption password at the hidden prompts. For self-hosted
+SuperSync, replace the URL with your trusted HTTPS base URL.
+
+```bash
+export SP_SYNC_URL=https://sync.super-productivity.com
+read -rsp 'Sync token: ' SP_SYNC_TOKEN; echo
+read -rsp 'E2EE password: ' SP_ENCRYPTION_PASSWORD; echo
+export SP_SYNC_TOKEN SP_ENCRYPTION_PASSWORD
+opencode --standalone
+```
+
+**4. Check the connection.** Run `/mcps`, wait for `sp` to connect, then
+ask: “Call `sp_sync_status` with `{}` and report the current sequence number.”
+The default profile exposes 52 read-only tools. [Troubleshooting and release installation](docs/en/clients.md#opencode-v2).
 
 ## What you can do
 
@@ -27,7 +82,7 @@ The [documentation index](docs/en/README.md) links to both languages for every g
 
 ```mermaid
 flowchart LR
-  A[MCP client] <-->|local stdio| B[supersync-mcp]
+  A[MCP client] <-->|local stdio| B[sp-toolkit-mcp]
   B <-->|HTTPS · encrypted operations| C[SuperSync]
   C <-->|sync| D[Super Productivity]
   B --- E[Memory: decrypted state]
@@ -57,19 +112,19 @@ npm run build
 node dist/server.js --version
 ```
 
-**From a release**, download `supersync-mcp-1.0.0.tgz` and `SHA256SUMS` from
+**From a release**, download `sp-toolkit-mcp-1.0.0.tgz` and `SHA256SUMS` from
 the same trusted release into a new directory. Compare the package digest
 with the [release report](docs/en/release/public-release-readiness.md) obtained
 independently. To check just the archive and install locally:
 
 ```sh
-grep '  supersync-mcp-1.0.0.tgz$' SHA256SUMS | sha256sum -c -
-npm install --ignore-scripts ./supersync-mcp-1.0.0.tgz
-./node_modules/.bin/supersync-mcp --version
+grep '  sp-toolkit-mcp-1.0.0.tgz$' SHA256SUMS | sha256sum -c -
+npm install --ignore-scripts ./sp-toolkit-mcp-1.0.0.tgz
+./node_modules/.bin/sp-toolkit-mcp --version
 ```
 
 The archive includes compiled code. No global installation or npm publication
-of `supersync-mcp` is needed. Both routes require npm access to dependencies
+of `sp-toolkit-mcp` is needed. Both routes require npm access to dependencies
 or a populated cache. The source lockfile pins transitive versions; installing
 the tgz resolves transitive dependencies at install time.
 
@@ -83,7 +138,7 @@ export SP_MODE=read-only
 read -rsp 'Sync token: ' SP_SYNC_TOKEN; echo
 read -rsp 'E2EE password: ' SP_ENCRYPTION_PASSWORD; echo
 export SP_SYNC_TOKEN SP_ENCRYPTION_PASSWORD
-bin=./node_modules/.bin/supersync-mcp   # from source: bin=./dist/server.js
+bin=./node_modules/.bin/sp-toolkit-mcp   # from source: bin=./dist/server.js
 node "$bin" config check               # offline: expect read-only, full
 node "$bin" doctor                     # reads and validates the journal
 ```
@@ -99,7 +154,7 @@ After a release is available, replace `<release-tgz-url>` with the exact
 HTTPS **asset** URL from the chosen version. Example command array:
 
 ```json
-["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "supersync-mcp"]
+["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"]
 ```
 
 This downloads and runs code, without verifying your separate SHA-256 file.
@@ -123,10 +178,12 @@ The server reads process environment variables at startup. It does not load
 | `SP_TOOL_GROUPS` | Required only for `custom`, e.g. `tasks,notes,sync`. |
 | `SP_MODE` | `read-only` (default), or `read-write`. |
 | `SP_CLIENT_ID` | Required for writes: unique persistent device ID, 16–64 characters from `A-Za-z0-9_-`. Generate once with `node -p "crypto.randomUUID()"`. |
-| `SP_STATE_DIR` | Absolute private directory, default `~/.local/state/supersync-mcp`. Use a separate directory per account. |
+| `SP_STATE_DIR` | Absolute private directory, default `~/.local/state/sp-toolkit-mcp`. Use a separate directory per account. |
 | `SP_ALLOW_DESTRUCTIVE_OPERATIONS` | `false` by default. `true` in write mode enables deletions, corrections and other destructive tools. |
 | `SP_EXCLUSIVE_WRITER` | `false` by default. Requires destructive access; asserts you have stopped other writers. |
 | `TZ` | Process time zone used for local calendar calculations. |
+
+When switching from `supersync-mcp` to `sp-toolkit-mcp`, stop the old process. An existing `~/.local/state/supersync-mcp` is reused in place, including the queue and timer. New installs use `~/.local/state/sp-toolkit-mcp`. If both exist, set `SP_STATE_DIR` explicitly. Set it to the actual path before backup.
 
 | Profile | Read-only | Write | Write + destructive |
 |---|---:|---:|---:|

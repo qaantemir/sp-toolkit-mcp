@@ -11,7 +11,7 @@ test('agent evaluation call limit survives a stdio restart', async ({ onTestFini
   const dir = join(root, 'case');
   mkdirSync(dir);
   mkdirSync(join(root, 'node_modules'));
-  symlinkSync(process.cwd(), join(root, 'node_modules/supersync-mcp'));
+  symlinkSync(process.cwd(), join(root, 'node_modules/sp-toolkit-mcp'));
   writeFileSync(join(dir, 'lab.json'), JSON.stringify({
     SP_SYNC_URL: 'http://127.0.0.1:19876', SP_SYNC_TOKEN: 'synthetic', SP_ENCRYPTION_PASSWORD: 'synthetic',
   }));

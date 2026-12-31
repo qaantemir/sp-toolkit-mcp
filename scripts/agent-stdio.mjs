@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 const dir = process.argv[2];
 const env = JSON.parse(readFileSync(resolve(dir, 'lab.json'), 'utf8'));
 if (!/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(env.SP_SYNC_URL)) throw Error('LOCAL_ONLY');
-const child = spawn(process.execPath, [resolve(dir, '../node_modules/supersync-mcp/dist/server.js')], {
+const child = spawn(process.execPath, [resolve(dir, '../node_modules/sp-toolkit-mcp/dist/server.js')], {
   env: { ...env, HOME: dir, NODE_TLS_REJECT_UNAUTHORIZED: '1' },
   stdio: ['pipe', 'pipe', 'ignore'],
 });

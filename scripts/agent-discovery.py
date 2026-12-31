@@ -19,7 +19,7 @@ def inside(client, profile, mode, run=False):
         "SP_SYNC_TOKEN": "synthetic-only", "SP_ENCRYPTION_PASSWORD": "offline-only",
         "NODE_TLS_REJECT_UNAUTHORIZED": "1", "HOME": "/work",
     }
-    command = ["/node", "/pkg/node_modules/.bin/supersync-mcp"]
+    command = ["/node", "/pkg/node_modules/.bin/sp-toolkit-mcp"]
     with subprocess.Popen(command, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           text=True) as server:
         def send(method, params, ident=None):

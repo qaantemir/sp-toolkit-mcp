@@ -9,7 +9,7 @@ real tasks, IDs, exports, screenshots, encrypted journals or raw logs.
 Об уязвимостях сообщайте по SECURITY.ru.md. Не прикладывайте учётные данные,
 cookies, реальные задачи, ID, экспорты, снимки экрана, журналы синхронизации и логи.
 
-- Versions / Версии supersync-mcp, Super Productivity, Node.js:
+- Versions / Версии sp-toolkit-mcp, Super Productivity, Node.js:
 - OS, MCP client and version / ОС, клиент MCP и версия:
 - Cloud or self-hosted (version only) / Облако или свой сервер (только версия):
 - Mode, profile, tool / Режим, профиль, инструмент:

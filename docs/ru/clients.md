@@ -23,7 +23,7 @@
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 120000 },
-        "command": ["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "supersync-mcp"],
+        "command": ["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"],
         "environment": {
           "SP_SYNC_URL": "{env:SP_SYNC_URL}",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -38,7 +38,7 @@
 ```
 
 Для проверенной локальной установки замените `command` на
-`["node", "/absolute/path/node_modules/.bin/supersync-mcp"]`. Для сборки из исходников
+`["node", "/absolute/path/node_modules/.bin/sp-toolkit-mcp"]`. Для сборки из исходников
 используйте `["node", "/absolute/path/dist/server.js"]`. По умолчанию [OpenCode
 V2](https://opencode.ai/docs/mcp-servers) выбирает протокол `auto` и Code Mode. `legacy`
 пропускает предварительную проверку обнаружения сервера. Это необязательно: `auto` тоже
@@ -64,7 +64,7 @@ CLI команда `opencode mcp list --standalone` сообщала «No MCP se
 mcp_servers:
   sp:
     command: node
-    args: ["/absolute/path/node_modules/.bin/supersync-mcp"]
+    args: ["/absolute/path/node_modules/.bin/sp-toolkit-mcp"]
     env:
       SP_SYNC_URL: "${SP_SYNC_URL}"
       SP_SYNC_TOKEN: "${SP_SYNC_TOKEN}"
@@ -85,7 +85,7 @@ mcp_servers:
 Равнозначная команда npm:
 
 ```json
-["npm", "exec", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "supersync-mcp"]
+["npm", "exec", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"]
 ```
 
 Используйте готовый `.tgz`, а не архив исходников GitHub или `git+https`. Не вводите обычный
@@ -146,7 +146,7 @@ ID из названия или из порядка задач. При неод�
 ## Историческая проверка alpha.3
 
 Итоговая проверка `RUN_SP_CLIENTS=1 RUN_SP_LAB=1 npm run test:pack`:
-`SP_LAB_ENTRY` указывает на установленный `node_modules/.bin/supersync-mcp`,
+`SP_LAB_ENTRY` указывает на установленный `node_modules/.bin/sp-toolkit-mcp`,
 4 клиентских и 12 лабораторных тестов прошли. Состав вызовов ниже; discovery
 не считается вызовом каждой команды.
 
