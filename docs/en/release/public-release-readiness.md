@@ -13,8 +13,8 @@ Local verification for GitHub · December 31, 2026 · Linux x86-64. [Owner's gui
 ## Release boundary
 
 The verified distribution consists of a separate Git repository and a compiled GitHub Release
-archive. Bilingual source commit: `54e1e1127088f2ac9a05b8d6b3a15a43d2b0993e`, tree
-`adee491e5f9511197435a4a52c43b7b9e8ad1a4a`. The following commit updates only the English and
+archive. Bilingual source commit: `e0e699c96af1ad8b3fe182aac87ceedc50fb4989`, tree
+`269327177e3d0922d7b99807924fd2120a67db41`. The following commit updates only the English and
 Russian versions of this report. Target the **last** reviewed `main` commit for `v1.0.0`,
 never the development repository. Compare `git rev-parse HEAD` with the handoff and
 `git rev-parse HEAD^` with the source SHA above.
@@ -60,7 +60,7 @@ answer quality.
   object stores or additional worktrees. Git contains no built archives, local databases,
   profiles, private ledgers, dumps, keys or authentication files.
 - Final checks: `git fsck --full --no-reflogs --unreachable`,
-  `git diff-tree --root -r --check` for all four commits, comparison of every object against
+  `git diff-tree --root -r --check` for all six commits, comparison of every object against
   the reachable graph and of every `git archive` file against the working tree. Only the four
   release files sit outside Git in the prepared directory.
 - Local Gitleaks 8.28.0 scans with `--redact=100` covered `--all --full-history`, staged
@@ -141,6 +141,11 @@ ship in both Git and the tgz.
 
 ## PR4 · Public documentation
 
+After the move to `docs/en/` and `docs/ru/`, both clean builds repeated the CI commands,
+including package, registry and permission checks. Only the two READMEs and two notices
+changed in the tgz. Client discovery and separate installation results below come from
+the preceding bilingual build with identical executables.
+
 All 70 English/Russian pairs have reciprocal language links and are covered by both indexes.
 The 164-tool references share a registry and examples. Permission and evidence matrices and the
 upstream catalog are generated in both languages. `npm run docs:check` checks the references,
@@ -220,10 +225,10 @@ Release assets. The last is the release body.
 
 |File|Bytes|SHA-256|
 |---|---:|---|
-|`supersync-mcp-1.0.0.tgz`|249262|`814c8a86816f79ebe3091fd36c87fbbd623ef9609a051c64a387fd5511c8c521`|
-|`sbom.cdx.json`|88439|`3fd5951d8644ad00e5b669c5f4f6183d32fd86001f0f630845a02e1638eaa331`|
-|`SHA256SUMS`|170|`b4e4b0633c1926cda6502803a10ae2401f287e3738c34816ec8259dfe01ac262`|
-|`release-notes.md`|6198|`f90405daa296d8db0d5b074018b13385799bc79654c764431ac9911797f11020`|
+|`supersync-mcp-1.0.0.tgz`|249277|`0c05e75b3c8cee8f552b620df46e44359991b8b5b9c3f96b3a3fe9c8cd501f86`|
+|`sbom.cdx.json`|88439|`4aefb4e3597f2e175d9f251753c785409ff5d3717f4045087995867ddfc44a28`|
+|`SHA256SUMS`|170|`f2c3ba691691a2e0152d24f4fb4338abdccd68f620af68d21755fccc72bf845f`|
+|`release-notes.md`|6201|`26ff65cf5d1bb3cbe4446e19fb6d0e97b3e14b636a5d4258fa286c3bc5a272ed`|
 
 `sha256sum -c SHA256SUMS` verifies the archive and SBOM. CycloneDX 1.5 passed local JSON
 Schema validation. There are 101 unique components from 104 production lockfile entries plus
