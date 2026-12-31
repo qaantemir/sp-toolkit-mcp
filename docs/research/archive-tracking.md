@@ -1,89 +1,100 @@
-# Архивация при непустом `timeTracking` · SP 20.4.0
+# Archiving when `timeTracking` is not empty · SP 20.4.0
 
-Сверено с `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`. Уточнение к
-[описанию архива](archive-repeat.md): пустой активный срез больше не обязателен.
-`archive_task` переносит в `archiveYoung` заведомо исторические дни **всех**
-проектов и тегов, включая посторонние. Достаточно одного неоднозначного дня,
-чтобы отклонить всю операцию до отправки или остановить входящий replay.
+[Русский](archive-tracking.ru.md) · [Documentation](../README.md)
 
-## Что делает SP
+Verified against `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`. Clarification to [archive
+description](archive-repeat.md): the active state slice is no longer required to be empty.
+`archive_task` moves all historically obsolete days **across all** projects and tags,
+including external ones, into `archiveYoung`. A single ambiguous day is sufficient to reject
+the entire operation before delivery or to halt incoming replay.
+
+## What does SP do
 
 - [`moveToArchive`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/task-shared.actions.ts#L204-L215)
-  — `TASK/UPD`, ID корня и список ID дерева. В [журнале](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L297-L346)
-  остаётся `{actionPayload: {tasks: [...]}, entityChanges: []}`. Ни логического дня,
-  ни сессий в payload нет. Обновление `timeTracking` целиком — [локальное действие](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/time-tracking/store/time-tracking.actions.ts#L51-L69).
-- [Получатель](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/archive.service.ts#L346-L377)
-  читает активный NgRx-срез и вычисляет свой `todayStr()` в момент применения.
-  [Сортировка](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/util/sort-data-to-flush.ts#L54-L88)
-  оставляет активным только точное совпадение даты, переносит даже будущие дни
-  и сохраняет пустые карты контекстов в обоих срезах. Для совпавшего ключа
-  `(project|tag, id, date)` присваивается **вся** активная запись `s/e/b/bt`,
-  без сложения или дополнения отсутствующих полей.
-- `timeSpentOnDay` задачи, `archiveOld` и метки flush от этого перераспределения
-  не меняются. Перенос young → old требует отдельного действия. [Восстановление](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L266-L281)
-  возвращает только задачи. `get_work_sessions` показывает `tier: "young"`;
-  `update_work_session` не редактирует архивные дни. `dryRun` проверяет переход,
-  но `affectedIds` перечисляет только задачи.
+  — `TASK/UPD`, root ID and the list of IDs in the tree. The
+  [journal](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L297-L346)
+  contains `{actionPayload: {tasks: [...]}, entityChanges: []}`. The payload includes neither
+  the logical day nor sessions. Replacing all of `timeTracking` is a [local
+  action](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/time-tracking/store/time-tracking.actions.ts#L51-L69).
+- [Receiver](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/archive.service.ts#L346-L377)
+  reads the active NgRx state slice and computes its `todayStr()` at the time of application.
+  [Sorting](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/util/sort-data-to-flush.ts#L54-L88)
+  keeps only an exact date match active, moves even future days, and preserves empty context
+  maps in both slices. For a matching key `(project|tag, id, date)`, the **entire** active
+  entry `s/e/b/bt` is assigned, without adding or filling missing fields.
+- `timeSpentOnDay` of the task, `archiveOld` and label flush are not affected by this
+  redistribution. Moving young → old requires a separate action.
+  [Recovery](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L266-L281)
+  returns only tasks. `get_work_sessions` shows `tier: "young"`; `update_work_session` does
+  not edit archived days. `dryRun` verifies the transition, but `affectedIds` lists only
+  tasks.
 
-## Граница безопасного replay
+## Safe replay boundary
 
-В [MCP](../../src/archive.ts) дата `D` допустима, если `D + 1 день 00:00 UTC ≤ timestamp − 36 ч`.
-Это нижняя граница дня получателя, а не попытка угадать его «сегодня»:
+In [MCP](../../src/archive.ts), date `D` is valid if `D + 1 day 00:00 UTC ≤ timestamp − 36 h`.
+This is the receiver's day lower bound, not an attempt to guess "today":
 
-1. Сервер [ограничивает время из будущего](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-upload.service.ts#L106-L127)
-   по умолчанию [одной минутой](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.types.ts#L579-L584).
+1. The server [limits the future
+   time](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-upload.service.ts#L106-L127)
+   by default [to one
+   minute](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.types.ts#L579-L584).
 2. [`DateService`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/core/date/date.service.ts#L65-L74)
-   вычитает [до 23:59](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/util/start-of-next-day.util.ts#L60-L86),
-   затем берёт местную дату. Крайний западный пояс — UTC−12. Итого 36 ч
-   при штатной настройке сервера и синхронизированных часах получателя.
-   Задержка доставки может только сдвинуть эту границу вперёд.
+   subtracts [up to
+   23:59](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/util/start-of-next-day.util.ts#L60-L86),
+   then takes the local date. The westernmost time zone is UTC−12. In total, this results in
+   36 hours under standard server settings and synchronized receiver clocks. Delivery delay
+   can only shift this boundary forward.
 
-Например, при `timestamp = 2026-03-04T12:00Z` проходят дни до 2 марта включительно.
-3 марта ещё может быть «сегодня», а будущий день может стать им к моменту доставки.
-Для подготовки используется время симуляции; `client.ts` ставит фактический
-`timestamp` операции. Replay проверяет его заново, без часов процесса и без `doneOn`.
-Пустые карты контекстов не требуют времени. Для датированных записей без допустимого
-`timestamp`, неоднозначных дат, пустой активной записи дня или неизвестной структуры
-возвращается `UNSUPPORTED`. Если в young уже есть отличающаяся запись того же дня —
-`CONFLICT`: SP затёр бы данные. Идентичная запись безопасна.
+For example, at `timestamp = 2026-03-04T12:00Z`, days up to March 2 inclusive are processed.
+March 3 might still be considered "today", and a future day could become "today" by the time
+of delivery. Simulation time is used for preparation; `client.ts` sets the actual `timestamp`
+of the operation. Replay rechecks it anew, without the process clock and without `doneOn`.
+Context maps with no content do not require a timestamp. For dated entries without a valid
+`timestamp`, ambiguous dates, empty active daily entries, or unknown structure, `UNSUPPORTED`
+is returned. If there is already a differing entry for the same day in young — `CONFLICT`: SP
+would have overwritten the data. An identical entry is safe.
 
-Граница относится к удалённому применению. При нестандартном допуске дрейфа,
-отстающих часах устройства или правках сессий в том же пакете доставка не проверена:
-[архивный эффект SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L251-L264)
-видит состояние после reducers всего пакета. Кроме того, [локальный SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/archive.service.ts#L228-L307)
-может выполнить flush ещё до [dispatch переноса](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task-archive-orchestrator.service.ts#L112-L130).
-Для заблокированной исходящей операции можно дождаться, пока все дни станут
-историческими, и повторить предпросмотр со свежим `expectedSeq`. Для уже записанной
-дельты ожидание ничего не меняет: сверять исходный клиент и следующий полный снимок.
+The boundary relates to remote application. When a non-standard drift tolerance, lagged device
+clock, or session edits within the same batch are present, delivery is not verified: [archive
+effect
+SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L251-L264)
+sees the state after reducers of the entire package. Additionally, [local
+SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/archive.service.ts#L228-L307)
+may perform a flush before [dispatch
+move](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task-archive-orchestrator.service.ts#L112-L130).
+For a blocked outgoing operation, you can wait until all days become historical and then retry
+the preview with a fresh `expectedSeq`. For already written deltas, waiting makes no
+difference: verify the original client against the next full snapshot.
 
-## Проверки
+## Checks
 
-Локально `node_modules/.bin/vitest run --no-cache test/archive.test.ts test/sessions.test.ts`:
-18/18. `npm run check` прошёл. В отдельной сверке в памяти Node с оригинальной
-`sortTimeTrackingDataToArchiveYoung` указанного SHA совпали активный и молодой
-срезы для `todayStr` 3, 4, 5 марта 2026 и 1 января 2030. Для 2 марта SP оставил
-день активным; за 1 мс до проверенной границы MCP отклонил переход. При коллизии
-`{s:5}` в young и `{e:7}` в active SP оставил только `{e:7}`, MCP вернул `CONFLICT`.
+Locally `node_modules/.bin/vitest run --no-cache test/archive.test.ts test/sessions.test.ts`:
+18/18. `npm run check` passed. In a separate memory verification against the original
+`sortTimeTrackingDataToArchiveYoung` at the specified SHA, the active and young state slices
+for `todayStr` on March 3, 4, 5, 2026, and January 1, 2030 matched. For March 2, SP kept the
+day active; just 1 ms before the checked boundary, MCP rejected the transition. At the
+conflict `{s:5}` in young and `{e:7}` in active, SP retained only `{e:7}`, while MCP returned
+`CONFLICT`.
 
-**Web `--archive-tracking`**: на собственном loopback-аккаунте сверены дни
-Inbox и Today в active и IndexedDB, права, предпросмотр, архивация, возврат
-и холодное чтение (`ARCHIVE_DB_MATCH 6/7`, `MATCH_COLD_STDIO 8`). Отдельно
-[в Compose](../security.md#гонка-удаления) приняты обе очередности гонки сессии.
-Для архивации всегда нужны D и подтверждение исключительного автора.
+**Web `--archive-tracking`**: On the own loopback account, days of Inbox and Today in active
+and IndexedDB were verified, permissions, preview, archiving, restoration, and cold reading
+(`ARCHIVE_DB_MATCH 6/7`, `MATCH_COLD_STDIO 8`). Separately [in
+Compose](../security.md#deletion-race) both session race orders were accepted. For archiving D
+and exclusive writer confirmation are always required.
 
-Дополнительный сценарий с отдельным проектом и тегом:
+Additional scenario with a separate project and tag:
 
-1. На одноразовом изолированном loopback-аккаунте взять за основу
-   [профиль `--archive-tree`](../../test/domains.mjs). До архивации записать через
-   `update_work_session` свои сессии недельной давности в отдельные проект и тег,
-   не связанные с деревом. Дождаться отдельной синхронизации, сверить `tier: "active"`,
-   ID, значения и исходные архивы. Не использовать аккаунт с чужими сессиями.
-2. Выполнить `archive_task` с `dryRun:true`, затем запись и синхронизацию.
-   Сверить `root.timeTracking` [в NgRx](../../scripts/browser.mjs) и `data.timeTracking`
-   записей `current` обоих хранилищ `archive_young` и `archive_old` базы `SUP_OPS`
-   [в IndexedDB](../../test/roundtrip.mjs). `TREE_DB_MATCH` сам по себе проверяет
-   только задачи. Ожидаются пустые карты контекстов в active, ровно по одной записи
-   в young, прежние old и метки flush. Повторить после `restore_task` и холодного pull.
-3. Обратный путь — архивировать в Web при недавнем `lastTimeTrackingFlush` и сверить
-   журнал, MCP и второй профиль SP. Отдельно создать сегодняшний день в стороннем
-   контексте: предпросмотр MCP должен вернуть `UNSUPPORTED` без продвижения seq.
+1. On a one-time isolated loopback account, use [profile
+   `--archive-tree`](../../test/domains.mjs) as a base. Before archiving, record your weekly
+   sessions via `update_work_session` into separate projects and tags, not linked to the tree.
+   Wait for separate synchronization, verify `tier: "active"`, IDs, values, and original
+   archives. Do not use an account with foreign sessions.
+2. Execute `archive_task` with `dryRun:true`, then write and synchronize. Verify
+   `root.timeTracking` [in NgRx](../../scripts/browser.mjs) and `data.timeTracking` entries of
+   the `current` state in both storage repositories `archive_young` and `archive_old` of the
+   `SUP_OPS` database [in IndexedDB](../../test/roundtrip.mjs). `TREE_DB_MATCH` itself checks
+   only tasks. Empty context maps in active are expected, exactly one entry in young, previous
+   old entries, and flush labels. Repeat after `restore_task` and cold pull.
+3. Reverse path — archive in Web upon recent `lastTimeTrackingFlush` and verify the journal,
+   MCP, and second SP profile. Independently create today's date in the third-party context:
+   the MCP preview must return `UNSUPPORTED` without sequence advancement.

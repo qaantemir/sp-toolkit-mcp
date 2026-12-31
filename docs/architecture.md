@@ -1,45 +1,45 @@
-# Архитектура и ADR · 1.0.0
+# Architecture and decision records · 1.0.0
+
+[Русский](architecture.ru.md) · [Documentation](README.md)
 
 ```mermaid
 flowchart LR
-  SP[Официальный SP] --> SS[SuperSync]
-  Agent[MCP-клиент] -->|stdio| CLI[Node: main.ts]
-  subgraph Process[Один процесс на аккаунт]
-    CLI --> MCP[server.ts: SDK, очередь]
-    MCP --> Q[queries.ts: схемы и запросы]
-    MCP --> C[client.ts: pull и курсор]
-    C --> V[shared-schema и sync-core]
-    C --> S[state.ts: проверка и replay]
+  SP[Official SP] --> SS[SuperSync]
+  Agent[MCP client] -->|stdio| CLI[Node: main.ts]
+  subgraph Process[One process per account]
+    CLI --> MCP[server.ts: SDK, queue]
+    MCP --> Q[queries.ts: schemas and queries]
+    MCP --> C[client.ts: pull and cursor]
+    C --> V[shared-schema and sync-core]
+    C --> S[state.ts: validation and replay]
     S --> R[vendor/reducers.js: NgRx]
     S --> RAM[(RAM)]
     Q --> RAM
   end
-  MCP --> F[flows.ts: пакеты и очередь]
-  F --> W[commands.ts: проверка и симуляция]
+  MCP --> F[flows.ts: batches and queue]
+  F --> W[commands.ts: validation and simulation]
   W --> C
   C --> O[(outbox.ts: encrypted SQLite)]
-  C -->|GET и POST ops| SS
-  SS --> DB[(База сервера)]
+  C -->|GET and POST ops| SS
+  SS --> DB[(Server database)]
 ```
 
-### ADR: сохранение исходного запроса до отправки
+### ADR: persist the original request before sending it
 
-Один слот на endpoint и устройство защищает от повторного назначения одного значения
-векторных часов. SQLite сохраняет зашифрованные намерение, ID корневой операции и
-тело POST до обращения к сети. Привязка проверяет токен; его смена блокирует
-незавершённый запрос. Файл `pending.sqlite` требует владельца процесса и прав `0600`.
-Подтверждение удаляет только совпадающую запись. При неопределённом результате
-повтор использует прежние ID и шифртекст. При воспроизведении клиент сверяет
-метаданные и шифртекст, затем отпечаток состояния непосредственно после операции.
-Для независимой правки задачи или заметки при конкурентной записи только меню
-сравнение использует исходное меню, а курсор сохраняет новое. Несовпадение
-оставляет запись в очереди. `APPLIED_REFRESH` означает, что результат подтверждён,
-но журнал продвинулся больше чем на одну операцию. Для пакета сохраняется только текущий элемент:
-после сбоя хвост не запускается автоматически.
-`APPLIED_OUTBOX` сохраняет квитанцию при отказе локального compare-and-delete.
-Подтверждённое действие не ставится в очередь заново, чужая строка не удаляется.
-Отпечаток `v2:` проверяет дополнительные срезы, включая метрики, сессии и настройки;
-для старой очереди доступна проверка предыдущего формата.
+A single slot per endpoint and device prevents reuse of a vector clock value. Before network
+access, SQLite stores the encrypted intent, the root operation ID and the POST body. The
+binding checks the token. Changing it blocks a pending request. The process user must own
+`pending.sqlite`, with mode `0600`. Confirmation deletes only the matching entry. After an
+uncertain outcome, retries use the same IDs and ciphertext. During replay the client checks
+metadata and ciphertext, then the state fingerprint immediately after the operation. For an
+independent task or note edit concurrent with a menu-only write, the comparison uses the
+original menu while the cursor retains the new one. A mismatch keeps the entry in the queue.
+`APPLIED_REFRESH` means the result is confirmed but the journal advanced by more than one
+operation. Only the current batch item persists; after a crash the remainder does not start
+automatically. `APPLIED_OUTBOX` preserves the receipt if local compare-and-delete fails. It
+neither requeues the confirmed operation nor deletes another row. The `v2:` fingerprint covers
+additional slices including metrics, sessions and settings. The previous format remains
+verifiable for older queues.
 
 ```mermaid
 sequenceDiagram
@@ -48,149 +48,148 @@ sequenceDiagram
   participant S as SuperSync
   participant R as Replay
   A->>H: tools/call
-  H->>H: проверить имя и параметры, сериализовать
-  alt запуск / rebuild
+  H->>H: validate name and arguments, serialize
+  alt startup / rebuild
     H->>S: GET ops sinceSeq=0
-    S-->>H: страница с SYNC_IMPORT
-    H->>R: decrypt, проверить базу
-  else повторный вызов
+    S-->>H: page with SYNC_IMPORT
+    H->>R: decrypt, check baseline
+  else subsequent call
     H->>S: GET ops sinceSeq=lastAccepted
-    S-->>H: только новые записи
+    S-->>H: new entries only
   end
-  loop до hasMore=false
+  loop until hasMore=false
     H->>R: seq, ID, schema, clock, decrypt, action, reduce
-    opt есть продолжение
-      H->>S: sinceSeq=последний применённый
-      S-->>H: страница
+    opt another page available
+      H->>S: sinceSeq=last applied seq
+      S-->>H: page
     end
   end
-  alt журнал непрерывен и связи проверены
-    R-->>H: состояние и курсор
-    H-->>A: seq, checkedAt, разрешённые поля
-  else конфликт, обрыв или неполная поддержка
-    H-->>A: ошибка без выдачи старой базы
+  alt journal is continuous and relationships are valid
+    R-->>H: state and cursor
+    H-->>A: seq, checkedAt, permitted fields
+  else conflict, interruption or unsupported case
+    H-->>A: error without stale data
   end
 ```
 
-## ADR: подтверждение одной команды
+## ADR: confirming a single command
 
-`server.ts` сериализует вызовы. `commands.ts` проверяет права и expectedSeq,
-применяет разрешённое действие к копии состояния и проверяет связи. `client.ts`
-увеличивает компонент часов устройства, шифрует payload и отправляет POST ops.
-Подтверждение требует повторного GET с исходным ID и сверки состояния. При потере
-ответа выполняется сверка без повторного POST. expectedSeq не является серверным
-CAS: при гонке проверяйте `operationId` и состояние. Перед первым POST
-`prepare_task` разрешает явный перенос на свежую базу (`rebase_prepared_task`).
-Атомарная замена записи перед отправкой исключает перенос уже отправленного запроса.
+`server.ts` serializes calls. `commands.ts` checks permissions and expectedSeq, applies the
+allowed action to a copy of the state and checks relationships. `client.ts` increments the
+device clock component, encrypts the payload and submits POST ops. Confirmation requires
+another GET with the original ID and a state comparison. If a response is lost, the client
+reconciles without another POST. expectedSeq is not a server-side CAS: check `operationId` and
+state after a race. Before the first POST a `prepare_task` draft can be explicitly rebased
+(`rebase_prepared_task`). Atomic replacement of the row before sending prevents rebasing a
+request already sent.
 
-## ADR: исключительный автор для каскадов
+## ADR: exclusive writer for cascades
 
-`lastKnownServerSeq` не запрещает приём обычной операции после изменения
-состава дерева. В [эксперименте](research/cascade-race.md) reducer может затронуть
-другие ID, даже если исходный список объявлен полностью. [Архив](research/archive-tracking.md)
-дополнительно читает сессии всех контекстов. Поэтому `client.ts` требует
-`SP_EXCLUSIVE_WRITER=true` дополнительно к `SP_ALLOW_DESTRUCTIVE_OPERATIONS=true`
-для `delete_task`, `batch_delete_tasks`, `delete_project`, `delete_tag`, `delete_recurrence`, `delete_menu_folder` и
-`archive_task`. `prepare` и `transmit` проверяют саму дельту (`DEL` для
-`TASK`/`PROJECT`/`TAG`, `[Task Shared] deleteTaskRepeatCfg`, `[MenuTree] Delete Folder`
-либо `[Task Shared] moveToArchive`), в том числе при
-повторной отправке через `sync_push` или `sync_now`.
-Подтверждение даёт оператор после остановки других авторов; в протоколе нет lease.
-Без него остаются предпросмотр и сверка уже доказанной доставки при наличии D.
-Если последний GET обнаружил сдвиг журнала, клиент возвращает `CONFLICT` без POST.
-Удалить при этом можно только совпадающую запись с `unclaimed=true`: после
-смены флага отсутствие ответа уже не доказывает отсутствие отправки.
-Замена строки SQLite не блокирует других авторов на сервере. После принятия
-конкурентного каскада возможен только отказ от публикации
-непроверенного результата и [диагностика](security.md#гонка-удаления).
+`lastKnownServerSeq` does not prohibit receiving a regular operation after changes to the tree
+structure. In [the experiment](research/cascade-race.md), the reducer may affect other IDs,
+even if the original list is fully declared. [Archive](research/archive-tracking.md)
+additionally reads sessions from all contexts. Therefore, `client.ts` requires
+`SP_EXCLUSIVE_WRITER=true` in addition to `SP_ALLOW_DESTRUCTIVE_OPERATIONS=true` for
+`delete_task`, `batch_delete_tasks`, `delete_project`, `delete_tag`, `delete_recurrence`,
+`delete_menu_folder`, and `archive_task`. The `prepare` and `transmit` steps verify the delta
+(`DEL` for `TASK`/`PROJECT`/`TAG`, `[Task Shared] deleteTaskRepeatCfg`,
+`[MenuTree] Delete Folder`, or `[Task Shared] moveToArchive`), including during retry via
+`sync_push` or `sync_now`. Confirmation is given by the operator after stopping other writers;
+there is no lease in the protocol. Without exclusive access, D allows only previews and
+verification of proven deliveries. If the last GET detects a journal shift, the client returns
+`CONFLICT` without POST. The corresponding record can be deleted only if it matches and has
+`unclaimed=true`: after the flag change, the absence of a response no longer proves the
+absence of delivery. Replacing a SQLite row does not block other writers on the server. Once
+the server accepts a concurrent cascade, the client can only withhold an unverified result and
+offer [diagnostics](security.md#deletion-race) are possible.
 
-## ADR: полный снимок перед проекцией
+## ADR: full snapshot before projection
 
-PoC терял списки и связи. Теперь Zod сохраняет дополнительные поля снимка;
-при первой дельте создаётся копия. Срезы task/project переводятся в tasks/projects
-NgRx. В порядке registry применяются девять meta-reducers: section, CRUD, scheduling,
-deadline, project, planner, task batch, short syntax и LWW; далее feature reducers.
-Пример создания **в SP**:
-addTask → CRT → task adapter → taskIds/backlogTaskIds и теги → проверка связей.
-Правка updateTask использует whitelist полей; перенос moveToOtherProject требует
-совпадения текущего проекта и списка детей, переносит родителя с детьми.
-При удалении заметки проверяется источник, обновляются коллекция и noteIds.
-Удаление и архивирование ограничены проверенными деревьями в один уровень детей. Неподдержанные
-каскады и неизвестные bulk actions останавливают replay.
+PoC lost lists and relationships. Now Zod preserves additional snapshot fields; a copy is
+created on the first delta. Task/project slices are translated into tasks/projects in NgRx. In
+the order of registry, nine meta-reducers are applied: section, CRUD, scheduling, deadline,
+project, planner, task batch, short syntax, and LWW; followed by feature reducers. Example of
+creation **in SP**: addTask → CRT → task adapter → taskIds/backlogTaskIds and tags →
+verification of relationships. `updateTask` uses a whitelist of fields; `moveToOtherProject`
+requires matching the current project and list of children, and moves the parent with
+children. Upon note deletion, the source is verified and collections and noteIds are updated.
+Deletion and archiving are limited to verified trees with one level of children. Unsupported
+cascades and unknown bulk actions halt replay.
 
-[Генератор](../scripts/reducers.mjs) берёт код конкретного SHA. Angular compiler
-обеспечивает JIT зависимостей NgRx в Node; браузерных API в рабочем пути нет.
-Платформенные флаги отключены, консоль удалена из фрагмента, `devError` бросает
-исключение. Это не вся среда SP: нет Angular DI приложения, Effects,
-планировщика экземпляров повторений или внешних интеграций.
+[Generator](../scripts/reducers.mjs) takes the code of a specific SHA. The Angular compiler
+provides JIT dependencies for NgRx in Node; browser APIs are not available in the runtime
+path. Platform flags are disabled, the console is removed from the fragment, and `devError`
+throws an exception. This is not the full SP environment: there is no Angular DI application,
+Effects, instance scheduler for recurrences, or external integrations.
 
-## ADR: входящие LWW
+## ADR: incoming LWW operations
 
-[Победитель SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/lww-update-op.util.ts#L41-L132)
-поступает отдельным `UPD`. До `convertOpToAction` [проверяются](../src/lww.ts)
-ID внутри зашифрованного payload, метаданные, режим и допустимые поля.
-Поддерживаются существующие TASK, PROJECT, TAG, NOTE, SIMPLE_COUNTER и
-TASK_REPEAT_CFG. `patch` допускает явную очистку выбранных полей задачи;
-`replace` должен сохранить остальные поля целиком. Независимо вычисляются
-порядок закреплённых заметок, `noteIds` проектов и `taskIds` тегов; весь результат
-сопоставляется с NgRx, включая нетронутые сущности. Числовой `modified` ставит
-сам получатель. Создание удалённой сущности заново и перенос дерева по
-`projectMoveFootprint` не разрешены. Проверка часов предшествует replay.
+[The winning update in
+SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/lww-update-op.util.ts#L41-L132)
+arrives via a separate `UPD`. Before `convertOpToAction`, the IDs within the encrypted
+payload, metadata, mode, and allowed fields are [verified](../src/lww.ts). Existing TASK,
+PROJECT, TAG, NOTE, SIMPLE_COUNTER, and TASK_REPEAT_CFG are supported. The `patch` operation
+allows explicit clearing of selected task fields; `replace` must preserve all other fields of
+the target. The order of pinned notes, `noteIds` of projects, and `taskIds` of tags is
+independently computed; the entire result is matched with NgRx, including untouched entities.
+The numeric `modified` field is set by the receiver itself. Recreating a deleted entity and
+moving the tree via `projectMoveFootprint` are not allowed. Clock verification occurs prior to
+replay.
 
-## ADR: чтение, конфликты и восстановление
+## ADR: reading, conflicts and recovery
 
-Курсор привязан к экземпляру подключения. Отсутствие прогресса, дубликат ID,
-неполные страницы, регресс часов автора и неподдержанные конкурентные ветви блокируют commit.
-Порядок доставки не используется вместо разрешения конфликтов. При ошибке сети
-следующий вызов повторяет чтение с последней принятой позиции. После перезапуска
-чтение с нуля. Нет постоянного кеша снимков и фоновых retries. Это упрощает
-защиту данных. При пропуске префикса нужен полный зашифрованный снимок схемы 1–4
-(`SYNC_IMPORT`, `BACKUP_IMPORT`, `REPAIR`) с `snapshotVectorClock`, покрывающим
-счётчик автора, и без `gapDetected`. При [BACKUP_IMPORT](research/backup-import.md)
-нужно полное перечитывание; переносить очередь через такой корень нельзя.
-На стенде подтверждён `REPAIR` v4 с неизменённым состоянием после снимка v1 и дельты v3.
-Новый корень не позволяет автоматически отправить намерение от старого журнала.
-Для причинного REPAIR с доказанным тем же бизнес-состоянием проверяются часы и
-граница. Для уже отправленной записи кроме этого нужны исходная операция и её
-квитанция в журнале. При утрате свидетельства очередь сохраняется.
-Размер страницы ограничен 64 MiB после распаковки, глубина — 200 страниц.
+The cursor is bound to the connection instance. Lack of progress, duplicate IDs, incomplete
+pages, writer clock regressions, and unsupported concurrent branches block commit. Delivery
+order is not used in place of conflict resolution. On network errors, the next call re-reads
+from the last accepted position. After restart, reading starts from zero. There is no
+persistent snapshot cache or background retries. This simplifies data protection. When the
+prefix is skipped, a full encrypted snapshot of schema 1–4 (`SYNC_IMPORT`, `BACKUP_IMPORT`,
+`REPAIR`) with `snapshotVectorClock` covering the writer counter and without `gapDetected` is
+required. For [BACKUP_IMPORT](research/backup-import.md), a full re-read is necessary; the
+queue cannot be transferred through such a root. On the test harness, `REPAIR` v4 has been
+verified to preserve the state after snapshot v1 and delta v3. A new root prevents automatic
+retransmission of intent from the old journal. For causal REPAIR with proven same business
+state, writer clocks and boundaries are checked. For already delivered entries, in addition to
+this, the original operation and its receipt in the journal are required. In case of loss of
+evidence, the queue is preserved. Page size is limited to 64 MiB after decompression, depth —
+200 pages.
 
-## ADR: миграция только в памяти
+## ADR: in-memory migration only
 
-После расшифровки снимка схем 1–3 и до валидации используется
+After decrypting a schema 1–3 snapshot and before validation,
 [migrateState](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/shared-schema/src/migrate.ts)
-из сгенерированного модуля. Источник, ID, часы и шифртекст остаются исходными.
-Дельта допускается только при совпадении результата `migrateOperation` с исходной
-операцией за исключением версии и при наличии обработчика. Единственное разрешённое
-преобразование — проверенное разбиение настроек `GLOBAL_CONFIG/misc` v1 на
-`tasks` или `misc` + `tasks` с применением `globalConfigReducer`. Другие разбиения, удаление,
-преобразование содержимого и неизвестные версии останавливают чтение.
-Для старого `deleteProject` нельзя применять семантику v4 по одному маркеру.
-`get_schema_version` показывает целевую версию, не версию первого снимка.
+from the generated module is used. The source, ID, clock, and ciphertext remain original.
+Delta is allowed only if the result of `migrateOperation` matches the original operation
+except for version and if a handler is present. The only permitted transformation is verified
+splitting of `GLOBAL_CONFIG/misc` v1 into `tasks` or `misc` + `tasks` using
+`globalConfigReducer`. Other splits, deletions, content transformations, and unknown versions
+halt reading. For the old `deleteProject`, the v4 semantics based on a single marker cannot be
+applied. `get_schema_version` shows the target version, not the version of the first snapshot.
 
-## ADR: пределы модели
+## ADR: model limits
 
-Время: [статистика](research/worklog-totals.md) суммирует `timeSpentOnDay` листьев из active и обоих архивов,
-без двойного учёта родителя. Это не история сессий, перерывов и Focus Mode.
-Отрицательный `syncTimeSpent` запрещён upstream-валидатором: для вычитания
-используется `[Task] Remove time spent` с положительной длительностью.
-`generate_occurrence` создаёт очередной календарный экземпляр по явному вызову;
-сначала корень, размещение и дети, затем курсор. После обрыва сверяются
-детерминированные ID и уже применённый префикс.
-Входящий `addTask` ежедневной серии проверяется отдельно от следующего
-`updateTaskRepeatCfg`: оригинальный [сервис SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/task-repeat-cfg/task-repeat-cfg.service.ts#L576-L613)
-отправляет два разных действия. Получение задачи не даёт оснований самому сдвинуть
-курсор правила. Для нетаймированного экземпляра проверяются ID, день, проект,
-исключения, активные задачи и оба архива. `getNewestPossibleDueDate` из того же
-SHA определяет допустимый день. Перенос уже созданной задачи не меняет исходный день.
+Time: [statistics](research/worklog-totals.md) aggregates `timeSpentOnDay` from leaf tasks in
+active and both archives, without double-counting the parent. This is not session history,
+breaks, or Focus Mode data. Negative `syncTimeSpent` is forbidden by the upstream validator:
+for subtraction, `[Task] Remove time spent` with positive duration is used.
+`generate_occurrence` creates the next calendar instance upon explicit call; first the root,
+placement, and children, then the cursor. After an interruption, deterministic IDs and already
+applied prefix are verified. Incoming `addTask` of a daily series is checked separately from
+the subsequent `updateTaskRepeatCfg`: the original [SP
+service](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/task-repeat-cfg/task-repeat-cfg.service.ts#L576-L613)
+sends two distinct actions. Retrieving a task does not justify moving the recurrence rule
+cursor independently. For an untimed instance, IDs, day, project, exceptions, active tasks,
+and both archives are verified. `getNewestPossibleDueDate` from the same SHA determines the
+allowable day. Moving an already created task does not alter the original day.
 
-Входящий `Flush Young to Old` повторяет [обработчик SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L359-L393):
-используется время из действия, а не часы получателя. Обе группы и метки меняются
-вместе после проверки связей и сессий. Неизвестный формат сессий блокирует replay.
-Отсутствующий срез нельзя выдавать за пустой. Локальный таймер хранится зашифрованным
-отдельно от намерения. Успешная сверка `stop_timer` удаляет обе записи одной SQL-командой.
-При отказе сервера таймер остаётся. Сессия учитывается по дню начала, до 24 часов.
-Симуляция записи и предпросмотр пакета проверяют, что задача с активным таймером
-останется доступной для записи времени. SQLite при сохранении запроса проверяет
-неизменность строки таймера, в том числе её отсутствие. Это локальная защита:
-другой автор не видит сессию и может изменить задачу независимо.
+Incoming `Flush Young to Old` replays the [SP
+handler](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L359-L393):
+uses the time from the action, not the receiver's clock. Both groups and labels are updated
+together after checking relationships and sessions. An unknown session format blocks replay. A
+missing state slice cannot be issued as empty. The local timer is stored encrypted separately
+from the intent. A successful verification of `stop_timer` removes both records in a single
+SQL command. In case of server rejection, the timer remains. The session counts towards the
+start date, up to 24 hours. Write simulation and batch preview check that a task with an
+active timer remains available for time logging. When saving a request, SQLite verifies that
+the timer row has not changed, including the case where no row existed. This is a local
+safeguard: another writer does not see the session and may independently modify the task.

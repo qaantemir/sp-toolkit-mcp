@@ -1,77 +1,76 @@
-# Итоговое ревью безопасности · 0.1.0-alpha.3
+# Final Security Review · 0.1.0-alpha.3
 
-**NO-GO для рабочих данных.** Для одного аккаунта с несколькими авторами
-ключевой блокер — отсутствие гарантии состава каскада. Отдельный риск для
-клиентов с доступом на чтение — раскрытие ссылок, дающих доступ по коду.
+[Русский](security-alpha3.ru.md) · [Documentation](../README.md)
 
-## Блокеры и условия снятия
+**NO-GO for work data.** For an account with multiple writers, the key blocker is the lack of
+guarantee regarding cascade composition. A separate risk for clients with read access is the
+exposure of links providing code-based access.
 
-1. **P1 · Изменение состава после последнего GET.** Другой автор добавляет
-   ребёнка между проверкой и удалением родителя. Получатель может удалить
-   ребёнка вне подтверждённого списка. При архивации возможна потеря активного
-   ребёнка без архивной копии; `sessionDays` проверяется локально, но не
-   ограничивает reducer на получателе. См. [эксперимент](cascade-race.md),
-   [архив](archive-tracking.md), `membershipAfterPreflight` и
-   `archiveAfterPreflight` в [races.ts](../../test/races.ts).
-   `CASCADE_CONFLICT` при replay не отменяет принятую операцию. Для отправки
-   требуется фактически остановить остальных авторов, включая фоновые клиенты,
-   до сверки результата. Для допуска конкурентной записи нужна гарантия
-   на стороне протокола или внешняя сериализация всех авторов. Проверять оба
-   порядка событий, сохранность детей и сессий на независимом SP после рестарта.
-2. **P1 · LINK может содержать код доступа.** До исправления на синтетике
-   `https://example.org/join/Abcd1234-efgh5678` проходит `linkUrl.safeParse`,
-   а `attachmentRows` возвращает полный URL из `LINK` даже без права записи.
-   Сеть не использовалась. [Фильтр](../../src/public-text.ts) и
-   [схема](../../src/attachments.ts) отсекают известные маркеры, UUID и
-   `invite`/`reset`, но не устанавливают публичность ресурса. Если владение
-   URL даёт доступ, его получает и читатель MCP. Для гарантии неразглашения
-   по умолчанию скрывать путь, выдачу полного URL разрешать отдельно.
-   Закрепить пример отрицательным тестом публичной проекции.
+## Blockers and conditions for removal
 
-   Повторная проверка: `test/attachments.test.ts` теперь включает именно
-   этот URL. `join` и `redeem` исключены из публичного контракта, внутренний
-   replay сохранён. Это закрывает пример, но не распознаёт произвольные
-   capability URL на незнакомых маршрутах.
+1. **P1 · Change in composition after the last GET.** Another writer adds a child between the
+   check and the removal of the parent. The receiver may remove the child outside the
+   confirmed list. During archiving, an active child might be lost without an archived copy;
+   `sessionDays` is checked locally but does not constrain the reducer on the receiver. See
+   [experiment](cascade-race.md), [archive](archive-tracking.md), `membershipAfterPreflight`
+   and `archiveAfterPreflight` in [races.ts](../../test/races.ts). `CASCADE_CONFLICT` during
+   replay does not invalidate the accepted operation. For delivery, it is necessary to
+   actually pause all other writers, including background clients, until the result is
+   verified. For allowing concurrent writes, a protocol-level guarantee or external
+   serialization of all writers is required. Verify both event orders, child and session
+   preservation on independent SP instances after restart.
+2. **P1 · LINK may contain an access code.** Before fixing on synthetic input
+   `https://example.org/join/Abcd1234-efgh5678`, the `linkUrl.safeParse` function is executed,
+   and `attachmentRows` returns the full URL from `LINK` even without write permissions. The
+   network was not used. [Filter](../../src/public-text.ts) and
+   [schema](../../src/attachments.ts) filter out known markers, UUIDs, and `invite`/`reset`,
+   but do not establish resource public accessibility. If ownership of the URL grants access,
+   the MCP reader acquires it. To ensure default confidentiality, hide the path; allow full
+   URL exposure separately. Fix with a negative test case for public projection.
 
-## Архитектура, конфликты и очередь
+   Retry check: `test/attachments.test.ts` now includes exactly this URL. `join` and `redeem`
+   are excluded from the public contract; internal replay is preserved. This closes the
+   example but does not recognize arbitrary capability URLs on unknown routes.
 
-- [ADR](../architecture.md#adr-исключительный-автор-для-каскадов) и README
-  согласуются с `cascades`, `prepare`, `transmit` в [client.ts](../../src/client.ts).
-  Проверка защищает первую отправку и повтор по типу операции. `resume`
-  перепроверяет права и может сверить уже доставленную запись без нового POST.
-  Предпросмотр не резервирует состав. Массовое удаление не атомарно.
-- При отставании до 20 операций повтор требует восстановления исходной базы,
-  сверки часов и результата обоих порядков применения. Изменить часы после
-  явного отказа можно только для разрешённых правок задачи и прибавления
-  времени на доказанной ревизии (`resolveRejection`). Потеря ответа сама по
-  себе такого права не даёт. Это не универсальное разрешение конфликтов.
-- [Outbox](../../src/outbox.ts) сравнивает зашифрованную строку при очистке.
-  `settle` теперь проверяет результат `confirmed`: при смене строки после
-  квитанции возвращается `APPLIED_OUTBOX`. Преемник сохраняется, повторять
-  подтверждённое действие нельзя. Регрессия: [recovery.test.ts](../../test/recovery.test.ts),
-  включая отзыв прав, рестарт, `REPAIR` и позднюю квитанцию.
-- Прежние замечания о правах устарели: [матрица](../tool-matrix.md) и
-  [отчёт](../readiness-report.md) указывают 52/142/164 инструмента по режимам;
-  `decrement_habit`, `set_habit_value` и архивирование без сессий требуют
-  destructive. Негативная проверка `openReader` в `test/lab.test.ts` теперь
-  получает `SP_LAB_ENTRY`. Это сверка кода, не повтор установки.
+## Architecture, conflicts and queue
 
-## Независимая проверка
+- [ADR](../architecture.md#adr-exclusive-writer-for-cascades) and README align with
+  `cascades`, `prepare`, `transmit` in [client.ts](../../src/client.ts). Verification protects
+  the first delivery and retry by operation type. `resume` rechecks permissions and may verify
+  already delivered entry without a new POST. Preview does not reserve composition. Bulk
+  deletion is not atomic.
+- When lagging by 20 operations, a retry requires restoration of the original base,
+  verification of clock times, and comparison of the results of both application orders. Clock
+  time can be modified after an explicit rejection only for authorized task edits and time
+  additions proven during a verified revision (`resolveRejection`). Losing a response does not
+  grant such a right. This is not a universal conflict resolution mechanism.
+- [Outbox](../../src/outbox.ts) compares the encrypted string during cleanup. `settle` now
+  verifies the result `confirmed`: when the string changes after confirmation, it returns
+  `APPLIED_OUTBOX`. The successor is preserved, and reapplying a confirmed action is not
+  allowed. Regression: [recovery.test.ts](../../test/recovery.test.ts), including revocation
+  of rights, restart, `REPAIR`, and late confirmation.
+- Previous rights remarks are outdated: [matrix](../tool-matrix.md) and
+  [report](../readiness-report.md) indicate 52/142/164 tools by mode; `decrement_habit`,
+  `set_habit_value`, and archiving without sessions require destructive operations. The
+  negative check for `openReader` in `test/lab.test.ts` now receives `SP_LAB_ENTRY`. This is a
+  code verification, not a reinstallation.
 
-- Чистый upstream `git rev-parse HEAD`:
+## Independent Verification
+
+- Clean upstream `git rev-parse HEAD`:
   [`6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/task-shared.actions.ts#L150-L215).
-  Совпадает с `scripts/reducers.mjs`, заголовком vendor и ссылками
-  [каталога](operation-catalog.md) для задач. Генерация во временном каталоге
-  дала побайтовое совпадение `vendor/reducers.js`. Это проверка происхождения,
-  не полноты replay.
-- Node 26.13.0, Vitest: **147/147**, 12 файлов. Первый запуск с отключённой
-  в окружении проверкой TLS дал 38 отказов; клиент отклонил конфигурацию.
-  Повтор с включённой проверкой:
+  Matches `scripts/reducers.mjs`, the vendor header, and [task catalog
+  links](operation-catalog.md). Generation in a temporary directory produced byte-for-byte
+  equality of `vendor/reducers.js`. This is a provenance check, not a test of replay
+  completeness.
+- Node 26.13.0, Vitest: **147/147**, 12 files. First run with TLS verification disabled in the
+  environment resulted in 38 rejections; the client rejected the configuration. Retry with TLS
+  verification enabled:
 
   ```bash
   NODE_TLS_REJECT_UNAUTHORIZED=1 node_modules/.bin/vitest run test/{client,recovery,outbox,permissions,attachments,integrations,hierarchy,tags,projects,archive,lww,habits}.test.ts
   ```
 
-- SHA-1 имеющегося tgz `a7ebc8bac4f013602632cffa948b480cf425f292` совпал
-  с отчётом. Полную регрессию, установку пакета, Compose, Web и live в рамках
-  этого ревью не запускал. Результаты лабораторных гонок взяты из проекта.
+- The SHA-1 hash of the existing tgz `a7ebc8bac4f013602632cffa948b480cf425f292` matched the
+  report. Full regression, package installation, Compose, Web, and live deployments were not
+  run within this review. Laboratory race results were taken from the project.

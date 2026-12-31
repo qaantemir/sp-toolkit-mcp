@@ -1,5 +1,7 @@
 # Contributing
 
+[Русский](CONTRIBUTING.ru.md) · [Documentation](docs/README.md)
+
 Use synthetic examples. Read the [architecture and ADRs](docs/architecture.md),
 [security boundaries](SECURITY.md) and [API policy](docs/release/public-api.md).
 For a security defect use private reporting, not a public issue or PR.
@@ -72,11 +74,23 @@ disable encryption, reset a remote database or delete unrelated records.
 - To regenerate from the [exact pin](docs/upstream-compatibility.md), install
   the **upstream** lockfile with `npm ci --ignore-scripts` in its clean checkout.
   From this project run `node scripts/reducers.mjs "$sp"`,
-  `node scripts/oracle.mjs "$sp" > test/oracle.js` and
-  `node scripts/catalog.mjs "$sp" > docs/research/operation-catalog.md`.
+  `node scripts/oracle.mjs "$sp" > test/oracle.js`,
+  `node scripts/catalog.mjs "$sp" > docs/research/operation-catalog.md` and
+  `node scripts/catalog.mjs "$sp" --ru > docs/research/operation-catalog.ru.md`.
   Compare the ten copied sources with `packages/{sync-core,shared-schema}/src`,
   confirm the bundled dependency versions and licenses, SBOM and notices.
   Never hand-edit generated code. Update all pins together only after review.
+
+## Documentation
+
+Edit both `name.md` (English) and `name.ru.md` (Russian). Link to the
+matching language, including section anchors, and add new pages to both
+[indexes](docs/README.md). Keep identifiers, commands, results and evidence
+consistent. The [Russian scenario table](docs/release/agent-evaluation.ru.md)
+provides the actual evaluation inputs; the English version is for readers.
+Translate tool descriptions in `scripts/tool-descriptions.ru.json`. Regenerate
+both references with `npm run docs` and both matrices with `node scripts/matrix.mjs`.
+Use `npm run docs:check` to check the references, page pairs and links.
 
 Contribute only material you can license under [MIT](LICENSE); preserve
 third-party attribution. Follow the [code of conduct](CODE_OF_CONDUCT.md).

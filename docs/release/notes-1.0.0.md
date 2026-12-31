@@ -1,5 +1,7 @@
 # supersync-mcp 1.0.0
 
+[Русский](notes-1.0.0.ru.md) · [Documentation](../README.md)
+
 First GitHub release of the independent stdio MCP server for
 Super Productivity. It talks directly to SuperSync, decrypts the journal
 locally and starts read-only. No desktop app, browser or additional server

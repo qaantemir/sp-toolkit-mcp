@@ -1,83 +1,98 @@
-# Перенос между основным списком проекта и backlog
+# Moving between main project list and backlog
 
-Сверено с [SP 20.4.0, `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`](https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8).
-[`applyBacklog`](../../src/backlog.ts) обрабатывает три действия через `backlogTypes`.
-Это отдельные операции от `Auto Move` и перестановки внутри одного списка.
+[Русский](backlog-transfer.ru.md) · [Documentation](../README.md)
 
-## Контракт журнала
+Verified against [SP 20.4.0,
+`6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`](https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8).
+[`applyBacklog`](../../src/backlog.ts) processes three actions through `backlogTypes`. These
+are separate operations from `Auto Move` and reordering within a single list.
 
-| [Action creator](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.actions.ts#L268-L311) | Метаданные и `entityId` | `actionPayload` |
+## Journal Contract
+
+| [Action creator](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.actions.ts#L268-L311) | Metadata and `entityId` | `actionPayload` |
 |---|---|---|
 | `[Project] Move Task from regular to backlog` | `TASK / MOV`, `taskId` | `{taskId, workContextId, afterTaskId}` |
-| `[Project] Move Task from backlog to regular` | `TASK / MOV`, `taskId` | `{taskId, workContextId, afterTaskId, src: "BACKLOG", target: "UNDONE" или "DONE"}` |
+| `[Project] Move Task from backlog to regular` | `TASK / MOV`, `taskId` | `{taskId, workContextId, afterTaskId, src: "BACKLOG", target: "UNDONE" or "DONE"}` |
 | `[Project] Move all backlog tasks to regular` | `PROJECT / UPD`, `projectId` | `{projectId}` |
 
-[Захват](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L262-L346)
-отделяет `type` и `meta`, формирует `{actionPayload, entityChanges: []}` и
-`entityIds: [entityId]`. Сервер [сворачивает один ID](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/conflict.ts#L695-L706)
-и [опускает массив при выдаче](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-download.service.ts#L75-L85).
-Если массив есть, он должен точно совпасть с единственным ID из тела.
-Даже при массовом переносе ID задач в метаданных нет.
+[Snapshot](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L262-L346)
+separates `type` and `meta`, forms `{actionPayload, entityChanges: []}` and
+`entityIds: [entityId]`. The server [collapses one
+ID](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/conflict.ts#L695-L706)
+and [drops the array upon
+delivery](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-download.service.ts#L75-L85).
+If the array exists, it must exactly match the single ID in the body. Even during bulk move of
+task IDs, there are no IDs in the metadata.
 
-## Порядок и связи
+## Order and relationships
 
-- [Перетаскивание](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task-list/task-list.component.ts#L1060-L1083)
-  и [TaskService.move](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task.service.ts#L573-L621)
-  задают предшественника в целевом списке. `workContextId` — ID проекта.
+- [Dragging](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task-list/task-list.component.ts#L1060-L1083)
+  and
+  [TaskService.move](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task.service.ts#L573-L621)
+  set the predecessor in the target list. `workContextId` — project ID.
   [Reducer](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.ts#L307-L358)
-  исключает ID из исходного списка и вставляет после `afterTaskId`. `null` означает
-  начало, кроме возврата в `DONE`: тогда ID ставится в конец **всего** `taskIds`.
-  При ненулевом якоре `DONE` не переопределяет позицию.
-- Нужен активный проект с двумя непересекающимися списками корневых задач.
-  Для одиночного переноса backlog должен быть включён. Задача должна находиться
-  в источнике; [повтор поверх снимка](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.spec.ts#L479-L503)
-  допустим только при уже точной позиции в назначении. Самоссылка и отсутствующий
-  якорь блокируют чтение: [резервная вставка в конец в SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/work-context/store/work-context-meta.helper.ts#L18-L48)
-  не позволяет отличить конкурентное удаление от чужого ID.
-- [Массовый reducer](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.ts#L615-L627)
-  устанавливает `taskIds = [...taskIds, ...backlogTaskIds]`, `backlogTaskIds = []`.
-  Порядок включает завершённые задачи. Пустой backlog допустим на входе.
-  Сам перенос не меняет `isEnableBacklog`. При отключении backlog [локальный effect](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.effects.ts#L61-L72)
-  отправляет этот `UPD` **после** отдельного `[Project] Update Project` с
-  `isEnableBacklog: false`. Поэтому принимается и выключенный backlog. Поддержка
-  предшествующего изменения настроек зависит от отдельной схемы `Update Project`.
-- До применения проверяются связи [через `validate`](../../src/state.ts).
-  Полный результат оригинальных reducers сверяется с ожидаемыми двумя списками.
-  Дерево задач, членство в секциях, теги, даты, Planner и остальные срезы сохраняются.
-  [Прямое перетаскивание между секцией и backlog](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task-list/task-list.component.ts#L432-L445)
-  интерфейс SP блокирует.
+  removes the ID from the original list and inserts it after `afterTaskId`. `null` means the
+  beginning, except when returning to `DONE`: then the ID is placed at the end **of all**
+  `taskIds`. When the anchor is non-null, `DONE` does not override the position.
+- An active project with two non-overlapping lists of root tasks is required. For a single
+  move operation, the backlog must be enabled. The task must exist in the source; [replay from
+  snapshot](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.spec.ts#L479-L503)
+  is allowed only when the exact position in the destination is already known. Self-reference
+  and missing anchor block reading: [append to end in
+  SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/work-context/store/work-context-meta.helper.ts#L18-L48)
+  fails to distinguish between concurrent deletion and a foreign ID.
+- [The bulk
+  reducer](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.ts#L615-L627)
+  sets `taskIds = [...taskIds, ...backlogTaskIds]`, `backlogTaskIds = []`. The order includes
+  completed tasks. An empty backlog is acceptable as input. The move operation itself does not
+  change `isEnableBacklog`. When backlog is disabled, the [local
+  effect](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.effects.ts#L61-L72)
+  sends this `UPD` **after** a separate `[Project] Update Project` with
+  `isEnableBacklog: false`. Thus, disabled backlog is accepted. Support for previous setting
+  changes depends on a separate project schema `Update Project`.
+- Before application, relationships are validated [through `validate`](../../src/state.ts).
+  The full result of original reducers is verified against expected lists using two lists. The
+  task tree, section membership, tags, dates, Planner, and other state slices are preserved.
+  [Direct dragging between a section and
+  backlog](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task-list/task-list.component.ts#L432-L445)
+  in the SP interface is blocked.
 
-## Effects и подготовка записи
+## Effects and write preparation
 
-[Удалённый replay](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/util/local-actions.token.ts#L9-L38)
-не запускает локальные effects. У автора [возврат в `UNDONE`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task-related-model.effects.ts#L90-L135)
-порождает отдельный `[Task Shared] updateTask` с `isDone: false`, в `DONE` — с
-`isDone: true` только для открытой задачи. Сам `MOV` не переписывает `doneOn`
-и `wontDoOn`. [Снятие текущей задачи](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task-internal.effects.ts#L286-L315)
-при уходе в backlog локально. [Plugin hook](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/plugins/plugin-hooks.effects.ts#L340-L380)
-использует `dispatch: false`.
+[Remote
+replay](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/util/local-actions.token.ts#L9-L38)
+does not trigger local effects. When the writer [returns to
+`UNDONE`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task-related-model.effects.ts#L90-L135),
+it generates a separate `[Task Shared] updateTask` with `isDone: false`; in `DONE`, it creates
+one with `isDone: true` only for an open task. The `MOV` operation does not overwrite `doneOn`
+and `wontDoOn`. [Removing the current
+task](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task-internal.effects.ts#L286-L315)
+occurs locally upon moving to backlog. The [Plugin
+hook](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/plugins/plugin-hooks.effects.ts#L340-L380)
+uses `dispatch: false`.
 
-`moveAllBacklogToRegular(state, projectId, expectedTaskIds)` возвращает один `Change`.
-Например, для `taskIds: ["r"]`, `backlogTaskIds: ["b", "a"]` нужно передать
-`["b", "a"]`; после применения получится `["r", "b", "a"]` и `[]`. Для подготовки
-нужен включённый backlog. Пустое подтверждение отклоняется (`INVALID_PARAMS`),
-любое расхождение состава или порядка — `CONFLICT`, маркер `SP-TEST-` среди
-переносимых задач или их детей — `FORBIDDEN`.
+`moveAllBacklogToRegular(state, projectId, expectedTaskIds)` returns one `Change`. For
+example, for `taskIds: ["r"]`, `backlogTaskIds: ["b", "a"]`, you must pass `["b", "a"]`; after
+application, you get `["r", "b", "a"]` and `[]`. A backlog must be enabled for preparation. An
+empty confirmation is rejected (`INVALID_PARAMS`), any discrepancy in composition or order —
+`CONFLICT`, a marker `SP-TEST-` among the tasks being moved or their children — `FORBIDDEN`.
 
-**Граница подтверждения:** список проверяется на свежем локальном состоянии.
-В шифруемом теле есть только `projectId`. [Сервер ищет конфликты по типу и ID](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/conflict.ts#L300-L336),
-а [`lastKnownServerSeq`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.service.ts#L274-L296)
-не даёт атомарной проверки списка. Конкурентный `TASK / MOV` может изменить состав
-до применения `PROJECT / UPD`. Нужны проверка `expectedSeq`, часов, квитанции
-и итогового порядка обоих списков. Для переноса только конкретных ID при конкуренции
-использовать отдельные `remove_from_backlog` с повторным чтением между записями.
+**Confirmation boundary:** The list is verified against the latest local state. The encrypted
+body contains only `projectId`. [The server checks for conflicts by type and
+ID](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/conflict.ts#L300-L336),
+while
+[`lastKnownServerSeq`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.service.ts#L274-L296)
+does not provide atomic list validation. A concurrent `TASK / MOV` operation may alter the
+list composition before the `PROJECT / UPD` is applied. Checks for `expectedSeq`, clock time,
+receipts, and the final order of both lists are required. For moving only specific IDs during
+conflicts, use separate `remove_from_backlog` operations with repeated reads between entries.
 
-## Проверки
+## Checks
 
-[Синтетические тесты](../../test/backlog.test.ts) проверяют маршрутизацию, порядок,
-повтор, отдельное завершение, неизменность связей и отказы. Дополнительно в Node
-собраны в памяти оригинальные action creators и `projectReducer` из указанного SHA.
-Для длин обоих списков 0–4 проверены все задачи и позиции в backlog, возврат
-в `DONE`/`UNDONE` с `null` и якорями соответствующего статуса, массовый перенос
-при обоих значениях флага. Совпали 400 переходов и их повторы. Проверка полного
-клиента и обмена через SuperSync в этот локальный прогон не входила.
+[Synthetic tests](../../test/backlog.test.ts) verify routing, order, recurrence, individual
+completion, relationship immutability, and failures. Additionally, in Node memory, original
+action creators and `projectReducer` from the specified SHA are stored. For both lists of
+length 0–4, all tasks and positions in the backlog are verified, returns to `DONE`/`UNDONE`
+with `null` and corresponding status anchors, bulk moves for both flag values. 400 transitions
+and their recurrences matched. Full client verification and SuperSync exchange through
+SuperSync in this local run were not included.

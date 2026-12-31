@@ -1,5 +1,7 @@
 # Security policy
 
+[Русский](SECURITY.ru.md) · [Documentation](docs/README.md)
+
 Security reports are in scope for the latest 1.0.x release (initially 1.0.0).
 Older prereleases and unverified upstream revisions have no support commitment.
 

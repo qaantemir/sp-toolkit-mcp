@@ -1,5 +1,7 @@
 # Working on supersync-mcp
 
+[Русский](AGENTS.ru.md) · [Documentation](docs/README.md)
+
 Read [README](README.md), [architecture and ADRs](docs/architecture.md),
 [operation catalog](docs/research/operation-catalog.md), [compatibility](docs/upstream-matrix.md)
 and [CONTRIBUTING](CONTRIBUTING.md) first. Preserve data integrity and security

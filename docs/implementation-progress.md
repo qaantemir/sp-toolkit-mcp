@@ -1,105 +1,104 @@
-# История проверок и принятых ограничений
+# Verification history and accepted limitations
 
-Короткие идентификаторы сборок ниже — префиксы SHA-256 архивов, не Git-коммиты.
-Текущие решения: [production](readiness-report.md) и [публичная сборка](release/public-release-readiness.md).
+[Русский](implementation-progress.ru.md) · [Documentation](README.md)
 
-## 1.0.0 и RC
+Short build identifiers below — SHA-256 prefixes of archives, not Git commits. Current builds:
+[production](readiness-report.md) and [public build](release/public-release-readiness.md).
 
-Суточная служба завершилась успешно, `SOAK_PASS 24 2873 86426403.90062399`.
-Обычная выборка 512 + 19 пропусков, затем полный запуск 531/531.
-Миграции на stable 12/12. Проверки установки 16/16 на каждой версии
-Node, архивы идентичны. G8.1 после отдельной ручной проверки, строгий
-FAIL строки 720 сохранён. [Итог](readiness-report.md): G1–G9 PASS
-в согласованных границах, 95/100. Публикации нет.
+## 1.0.0 and RC
 
-На RC снимки API закреплены в `docs/release/api-1.0.sha256` и CI. Закрыты
-замечания [независимого аудита](release/security-audit.md), в том числе
-переключение аккаунта диагностики через изменение объекта конфигурации.
-Сборки Node 24/26 побайтово одинаковы, повторный npm pack в рабочем
-репозитории идентичен. 531/531 на каждой версии, строки 98,93%, ветви
-97,07%, test:pack 16/16, прямые отказы 873/873. Beta→RC 6/6, короткая
-проверка Soak прошла, за суточную не засчитана.
+The 24-hour service completed successfully: `SOAK_PASS 24 2873 86426403.90062399`. Ordinary
+suite: 512 passed + 19 skipped, then a full run of 531/531. Migrations to stable: 12/12.
+Installation checks: 16/16 on each Node version, identical archives. G8.1 passed separate
+manual review; the strict FAIL on row 720 stands. [Result](readiness-report.md): G1–G9 PASS
+within the agreed scope, 95/100. No publication.
 
-Подробности: [управление правами и агентами](release/g8-assessment.md),
-[профили Web и облачные проверки](e2e-acceptance-matrix.md),
-[журнал облачной проверки](live.md), [миграции](release/upgrade-test.md),
-[длительный прогон](reliability.md) и [исправления аудита](release/security-audit.md).
+The RC pinned the API snapshots in `docs/release/api-1.0.sha256` and CI. The [independent
+audit](release/security-audit.md) findings were resolved, including switching the diagnostics
+account by changing the configuration object. Node 24/26 builds were byte-identical; repeating
+npm pack in the working repository produced identical output. 531/531 on each version, 98.93%
+lines, 97.07% branches, test:pack 16/16, direct denials 873/873. Beta→RC 6/6. A short soak
+passed but did not count towards the 24-hour check.
 
-## Регрессии до RC
+Details: [permission management and agents](release/g8-assessment.md), [Web profiles and cloud
+checks](e2e-acceptance-matrix.md), [cloud check journal](live.md),
+[migrations](release/upgrade-test.md), [long-running run](reliability.md) and [audit
+corrections](release/security-audit.md).
 
-### Холодный импорт повторов
+## Regressions before RC
 
-На `f3eea774` OpenCode full v3 в 03–05, 07–17 совпал с Web, в 18 и 19
-выявлено расхождение `taskRepeatCfg.monday`. В SP 20.4.0
-[`_fixTaskRepeatMissingWeekday`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/validation/data-repair.ts)
-заполняет отсутствующие дни значением `false`. В исходящее создание правила
-добавлены все семь флагов с выбором дня для WEEKLY. Сравнение Web остаётся
-строгим. 21 тест повторов прошёл. Архив для повтора 18 и 19:
-`1a8f286ca2e4386849f58409c2ed6e6e570719b56170c59246fd091ab2b01bc1`.
-Полный Web на этом архиве: 23/23, включая `after-completion`, `mcp-completion`, `calendar-edges` и `multi-web`.
-OpenCode и Hermes full v3 на этом архиве: 18 (создание, seq 1→2) и 19 (чтение,
-seq 2→2) совпали с оригинальным Web, включая `taskRepeatCfg`. Лимиты
-соблюдены. Существующие правила из старых журналов не изменялись.
-Полный `test:coverage -- --maxWorkers=4` с Compose, клиентами и
-бенчмарком: 506/506 в 48 файлах, 129,20 с. Строки 98,92%, ветви 97,04%.
-На том же `1a8f286c`: установленный пакет 16/16, локальный registry и
-`docs:check` прошли. При `--stale-backup` повторный `stop_timer` отклонён
-до POST, seq 1→2→3→3.
+### Cold import of recurrence rules
 
-## Проверка окна между последним GET и POST
+On `f3eea774` OpenCode full v3 matched Web from 03–05, 07–17; discrepancies were found for
+tasks 18 and 19 in `taskRepeatCfg.monday`. In SP 20.4.0
+[`_fixTaskRepeatMissingWeekday`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/validation/data-repair.ts),
+missing weekdays are filled with `false`. All seven flags for WEEKLY recurrence rules have
+been added to outgoing rule creation. Web comparison remains strict. 21 recurrence tests
+passed. Archive for replay of tasks 18 and 19:
+`1a8f286ca2e4386849f58409c2ed6e6e570719b56170c59246fd091ab2b01bc1`. Full Web on this archive:
+23/23, including `after-completion`, `mcp-completion`, `calendar-edges`, and `multi-web`.
+OpenCode and Hermes full v3 on this archive: task 18 (creation, seq 1→2) and task 19 (reading,
+seq 2→2) matched the original Web, including `taskRepeatCfg`. Limits were respected. Existing
+rules from old journals remained unchanged. Full `test:coverage -- --maxWorkers=4` with
+Compose, clients, and benchmark: 506/506 in 48 files, 129.20 s. Lines: 98.92%, branches:
+97.04%. On the same `1a8f286c`: 16/16 installed-package checks passed, local registry and
+`docs:check` passed. Upon `--stale-backup`, the repeated `stop_timer` is denied until POST,
+seq 1→2→3→3.
 
-Повторный тест Compose `concurrent tree membership, independent balances and delayed stop`
-прошёл: две очередности переноса ребёнка и удаления, четыре варианта независимого
-времени и остановка после переименования. Дополнительно в двух экспериментах
-сервер принял добавление ребёнка и удаление прежнего родителя после проверки
-курсора. Новый `CASCADE_CONFLICT` блокирует выдачу и сохраняет очередь, в том числе
-при холодном старте. Поэтому для [каскадов](security.md#гонка-удаления) нужен единственный автор.
+## Checking the window between the final GET and POST
 
-## Предыдущие лабораторные и облачные результаты
+Replay test `concurrent tree membership, independent balances and delayed stop` passed: two
+child move and removal sequences, four independent time variants, and stop after renaming.
+Additionally, in two experiments the server accepted adding a child and removing the previous
+parent after cursor verification. The new `CASCADE_CONFLICT` blocks delivery and preserves the
+queue, including during cold start. Therefore, for [cascades](security.md#deletion-race) a
+single exclusive writer is required.
 
-- Очередь: SQLite, одна неподтверждённая операция на устройство. Проверены
-  конкурирующие процессы, режим доступа, отказ при подмене, потеря сети до и
-  после приёма. Повтор идентичного вызова сверяет ID и шифртекст. Применённый запрос
-  с более поздними изменениями требует обновления. Смена токена требует сверки старой очереди.
-- Конкуренция: объединение часов для независимых текстовых полей и положительных
-  дельт времени. Остальные пересечения блокируются; полного разрешения пока нет.
-- Локальный SP: сверка до seq 59; архив/restore изолированного листа, ежедневный
-  повтор, CRUD тега и назначение, Today. В облаке `--domains` прошёл 20 операций,
-  включая положительные get_tag_stats (60000 мс), get_archived_task (60000 мс),
-  get_recurrence (интервал 3). Очистка проверена после холодного чтения.
-- OpenCode и Hermes: 4/4 изолированных теста, включая запись и рестарт.
+## Previous lab and cloud results
 
-- Локальный SP до seq 88: проекты, перемещение задач и заметок, дедлайны,
-  перенос времени и шесть команд счётчиков. В облаке после конкурирующей записи
-  projectTree продолжили цикл по ID из журнала, проверили очистку. `--habits` прошёл.
-- `--web-roundtrip`: MCP создал задачу, SP Web прочитал и переименовал её,
-  новый MCP подтвердил результат. Контрольные задачи сохранены, тестовая удалена.
-- Compose: частичный пакет с обрывом на втором POST, перезапуск, повтор по ID,
-  проверка отсутствия третьего элемента, отказ удаления без разрешения и очистка.
-  `list_devices` прошёл в Compose и в облаке (`--queries`: 34 успеха, 4 отказа
-  при отсутствии объектов, положительные случаи отдельно).
+- Queue: SQLite, one unconfirmed operation per device. Concurrent processes, access mode,
+  token replacement denial, and network loss before and after reception have been verified. A
+  replay of an identical call verifies the ID and ciphertext. A request with later
+  modifications requires update. Token change requires verification of the old queue.
+- Competition: merging clocks for independent text fields and positive delta times. All other
+  intersections are blocked; full resolution is not yet available.
+- Local SP: verification up to seq 59; archive/restore of isolated leaf task, daily
+  recurrence, CRUD of tag and assignment, Today. In the cloud `--domains` 20 operations were
+  processed, including positive get_tag_stats (60000 ms), get_archived_task (60000 ms),
+  get_recurrence (interval 3). Cleanup was verified after cold read.
+- OpenCode and Hermes: 4/4 isolated tests, including write and restart.
 
-- `--extended` до seq 49: иерархия, напоминания, заметки, корректировки времени,
-  отложенное создание и перенос на новый курсор, пакеты, таймер, порядок задач и дня.
-  `--editing`, `--flows`, `--timer`, `--planner` подтверждены в облаке с очисткой.
-  SP Web отверг отрицательный syncTimeSpent. Уменьшение заменено на штатный
-  Remove time spent и проверено повторно до отправки в облако.
-- Облачный повтор `--collections`: переходы в backlog и обратно приняты. При
-  параллельной записи меню seq 137 и отмене расписания seq 138 выявлена вторая
-  гонка. После исправления выполнена сверка APPLIED_REFRESH, удалены только свои
-  задача и проект. Этот повтор не засчитан как непрерывное прохождение цикла.
+- Local SP up to seq 88: projects, task and note moves, deadlines, time shifts, and six
+  counter commands. In the cloud, after a conflicting entry in projectTree, the cycle
+  continued by ID from the journal, and cleanup was verified. `--habits` passed.
+- `--web-roundtrip`: MCP created a task, SP Web read and renamed it, the new MCP confirmed the
+  result. Control tasks are preserved, the test task was deleted.
+- Compose: partial batch with POST failure on second attempt, restart, retry by ID,
+  verification of absence of third element, denial of deletion without permission, and
+  cleanup. `list_devices` passed in Compose and in the cloud (`--queries`: 34 successes, 4
+  denials due to missing objects, positive cases separately).
 
-- Два профиля SP Web завершены до seq 89 и 60 с независимым чтением после
-  перезапуска. Проверены `skip_occurrence`, `reorder_tasks`, `reorder_projects`,
-  `reorder_tags`, включая инициализацию меню самим SP. `--domains`, `--planner`
-  и `--menus` прошли в облаке. `--flows` подтвердил отказ устаревшей отправки,
-  перенос ещё не отправленного создания и сохранение ID после записи второго автора.
-- Подтверждена холодная загрузка зашифрованного REPAIR с seq > 1 на собственном
-  loopback-пользователе. В облаке снимки не отправлялись.
+- `--extended` up to seq 49: hierarchy, reminders, notes, time adjustments, deferred creation
+  and move to new cursor, batches, timer, task and day order. `--editing`, `--flows`,
+  `--timer`, `--planner` confirmed in the cloud with cleanup. SP Web rejected negative
+  syncTimeSpent. Time spent replacement replaced with standard Remove time spent and
+  re-verified before sending to the cloud.
+- Cloud replay `--collections`: transitions in backlog and back are accepted. A second race is
+  detected when menu sequence 137 is written in parallel and schedule sequence 138 is
+  canceled. After fixing, verification of APPLIED_REFRESH is performed, only own tasks and
+  projects are removed. This replay is not counted as a continuous cycle passage.
 
-- Проверка квитанции при восстановлении теперь сверяет результат на шаге операции.
-  Compose: изменённый отпечаток не снимает запись с очереди даже после новой
-  заметки второго автора. Отдельно воспроизведена запись меню перед созданием заметки.
-  В облаке `--flows` прошёл, `--collections` прервался на seq 223 после меню 222.
-  После исправления подтверждён прежний ID, очищены собственные объекты до seq 226,
-  проверены защищённые задачи и холодное чтение. Непрерывный цикл остаётся открытым.
+- Two SP Web profiles completed up to seq 89 and 60 with independent reading after restart.
+  `skip_occurrence`, `reorder_tasks`, `reorder_projects`, `reorder_tags` were verified,
+  including SP's own menu initialization. `--domains`, `--planner`, and `--menus` passed in
+  the cloud. `--flows` confirmed rejection of outdated delivery, task move not yet sent, and
+  ID preservation after second writer entry.
+- Confirmed cold replay of encrypted REPAIR with seq > 1 on the own loopback user. Snapshots
+  were not delivered in the cloud.
+
+- Verification of receipt during recovery now checks the result at the operation step.
+  Compose: the modified hash does not remove the entry from the queue even after a second
+  writer creates a new note. The menu entry is separately replayed before note creation. In
+  the cloud `--flows` passed, `--collections` was halted at seq 223 after menu 222. After
+  fixing, the previous ID was confirmed, local objects were cleared up to seq 226, protected
+  tasks were verified and cold read performed. The continuous cycle remains open.

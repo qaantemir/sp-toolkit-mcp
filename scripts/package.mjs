@@ -13,6 +13,7 @@ assert.deepEqual(pack.files.map((f) => f.path).sort(), [
   'README.md',
   'README.ru.md',
   'THIRD_PARTY_NOTICES.md',
+  'THIRD_PARTY_NOTICES.ru.md',
   'dist/core.js',
   'dist/poc.js',
   'dist/server.js',

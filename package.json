@@ -16,7 +16,8 @@
     "dist/server.js",
     "dist/poc.js",
     "vendor/LICENSE",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "THIRD_PARTY_NOTICES.ru.md"
   ],
   "scripts": {
     "check": "tsc --noEmit --target es2023 --module preserve --types node --skipLibCheck --allowJs src/*.ts test/*.ts",
@@ -29,7 +30,7 @@
     "test:pack": "node scripts/package.mjs",
     "test:bench": "RUN_SP_BENCH=1 vitest run test/performance.test.ts --reporter=verbose --silent=false",
     "docs": "node scripts/tools.mjs",
-    "docs:check": "node scripts/tools.mjs --check",
+    "docs:check": "node scripts/tools.mjs --check && node scripts/check-docs.mjs",
     "test:coverage": "RUN_SP_LAB=1 npm test -- --coverage --coverage.include=src/**",
     "lint": "oxlint src scripts test/*.ts",
     "test": "vitest run",

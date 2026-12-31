@@ -1,5 +1,7 @@
 # Roadmap
 
+[Русский](roadmap.ru.md) · [Documentation](README.md)
+
 The [1.0.0 production evaluation](readiness-report.md) is complete for the
 documented profile. [Public distribution](release/public-release-readiness.md)
 has separate checks. Use [the publication runbook](release/process.md).

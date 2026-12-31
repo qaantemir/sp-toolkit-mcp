@@ -1,11 +1,13 @@
-# Дополнительные возможности после 1.0
+# Options deferred until after 1.0
 
-|Вариант|Польза|Ограничение и решение|
+[Русский](options.ru.md) · [Documentation](../README.md)
+
+|Option|Benefit|Limit and decision|
 |---|---|---|
-|Resources|Адресуемые представления задач|Кеширование расшифрованных данных и второй путь авторизации. Отложить до подтверждённого спроса.|
-|Prompts|Повторяемые сценарии планирования|Содержимое задач недоверенное. Сначала измерить результаты обычных вызовов.|
-|Streamable HTTP|Удалённые клиенты|Нужны аутентификация, изоляция сессий и защита сети. Оставить stdio.|
-|Docker|Фиксация Node и зависимостей|UID и права томов важны для очереди. Пока использовать как лабораторию.|
-|Code Mode|Меньше контекста при большом каталоге|Усложняет контроль повторов и видимости. Сравнить с профилями на уровне клиента.|
-|Nix Flake|Воспроизводимое окружение|Второй механизм сопровождения зависимостей. Отложить до запроса пользователей Nix.|
-|Другие клиенты|Расширение аудитории|Каждый клиент требует проверки полномочий и восстановления. Сначала OpenCode и Hermes.|
+|Resources|Addressable task views|Requires caching decrypted data and a second authorization path. Wait for confirmed demand.|
+|Prompts|Repeatable planning scenarios|Task contents are untrusted. Measure results with ordinary calls first.|
+|Streamable HTTP|Remote clients|Authentication, session isolation, and network protection are required. Keep stdio.|
+|Docker|Pin Node and dependencies|UID and volume permissions matter for the queue. Use only in the lab for now.|
+|Code Mode|Less context for a large catalog|Complicates retry and visibility controls. Compare with client-level profiles.|
+|Nix Flake|Reproducible environment|A second dependency maintenance mechanism. Wait for a request from Nix users.|
+|Other clients|Broader audience|Verify authorization and recovery for each client. Start with OpenCode and Hermes.|

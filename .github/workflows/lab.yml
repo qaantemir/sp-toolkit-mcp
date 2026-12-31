@@ -54,6 +54,7 @@ jobs:
           node scripts/reducers.mjs "$SP_ROOT"
           node scripts/oracle.mjs "$SP_ROOT" | cmp - test/oracle.js
           node scripts/catalog.mjs "$SP_ROOT" | cmp - docs/research/operation-catalog.md
+          node scripts/catalog.mjs "$SP_ROOT" --ru | cmp - docs/research/operation-catalog.ru.md
           git diff --exit-code -- vendor/reducers.js
       - name: Compose, installed package and browser regression
         shell: bash

@@ -1,7 +1,9 @@
-# Входящие порядок и настройки контекстов · SP 20.4.0, схема 4
+# Incoming order and context settings · SP 20.4.0, schema 4
 
-Сверено с checkout `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`.
-[Модуль](../../src/context-order.ts) экспортирует `contextOrderTypes` и `applyContextOrder`.
+[Русский](context-order.ru.md) · [Documentation](../README.md)
+
+Verified against checkout `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`.
+[Module](../../src/context-order.ts) exports `contextOrderTypes` and `applyContextOrder`.
 
 | Creator | entityType / [opType](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/sync-core/src/operation.types.ts#L5-L10) | actionPayload | entityId |
 |---|---|---|---|
@@ -10,58 +12,80 @@
 | [`[Tag] Update Advanced Config`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tag/store/tag.actions.ts#L86-L97) | TAG / UPD | `{tagId, sectionKey, data}` | `tagId` |
 | [`[Project] Update Project Advanced Cfg`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.actions.ts#L47-L62) | PROJECT / UPD | `{projectId, sectionKey, data}` | `projectId` |
 
-[Захват](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L262-L346)
-убирает `type` и `meta` (включая `isBulk` у MOV). Оболочка строго
-`{actionPayload, entityChanges: []}` по [экстрактору](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-capture.service.ts#L239-L262).
-`entityIds` должен совпасть с целями payload **в том же порядке**, до дополнения списков.
-Для единственной цели, включая MOV, допустимо отсутствие поля: [сервер хранит `[]`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/conflict.ts#L678-L706),
-а [GET опускает поле](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-download.service.ts#L75-L94).
-Явный пустой массив не принимается. Проверяются [лимиты](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/shared-schema/src/supersync-http-contract.ts#L56-L66)
-(1–1000 уникальных ID до 255 символов), соответствие `ids` и `entities`, наличие всех целей и связи задач.
+[Snapshot](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L262-L346)
+removes `type` and `meta` (including `isBulk` for MOV). The wrapper strictly follows
+`{actionPayload, entityChanges: []}` according to the
+[extractor](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-capture.service.ts#L239-L262).
+`entityIds` must match the targets in the payload **in the same order**, without list padding.
+For a single target, including MOV, the absence of the field is permissible: [the server
+stores
+`[]`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/conflict.ts#L678-L706),
+and [GET omits the
+field](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-download.service.ts#L75-L94).
+An explicit empty array is not accepted.
+[Limits](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/shared-schema/src/supersync-http-contract.ts#L56-L66)
+(1–1000 unique IDs up to 255 characters) are checked, `ids` and `entities` consistency,
+presence of all targets and task relationships are verified.
 
-## Границы replay
+## Replay boundaries
 
-- [Теги](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tag/store/tag.reducer.ts#L355-L368):
-  меняется только `tag.ids`. Требуется полная перестановка, включая `TODAY` и системные теги,
-  если они есть. Одной проверки длины в SP недостаточно для защиты от подмены ID.
-- [Проекты](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.ts#L256-L303):
-  меняется только `project.ids`. Существующий `INBOX_PROJECT` идёт первым, в полном списке
-  может быть передан или опущен. [Частичные списки](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.spec.ts#L19-L81)
-  принимаются без Inbox и только при точном совпадении состава одной группы:
-  видимые неархивные → дописать архивные, затем скрытые; все неархивные → дописать архивные;
-  архивные → поставить перед ними все неархивные. Добавленные группы сохраняют исходный порядок.
-  В первой ветке SP дважды добавляет проект, одновременно архивный и скрытый. При таком
-  пересечении, смешанном составе или риске повторной вставки Inbox — `REFERENCE`.
-- [Настройки проекта](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.ts#L233-L254)
-  и [тега](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tag/store/tag.reducer.ts#L370-L387):
-  по [модели](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/work-context/work-context.model.ts#L40-L42)
-  допустим только `sectionKey: "worklogExportSettings"`. [WorkContextService](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/work-context/work-context.service.ts#L834-L855)
-  выбирает действие по типу активного контекста. SP [передаёт настройки экспорта](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/worklog/worklog-export/worklog-export.component.ts#L228-L235);
-  reducer поверхностно объединяет `data` с прежней секцией, заменяя `cols` целиком.
-  Разрешён непустой набор [полей модели](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/worklog/worklog.model.ts#L59-L92):
-  после слияния нужны `cols` (возможны повторы и `[]`), `groupBy`, `separateTasksBy`.
-  [Округления](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/util/round-time-option.model.ts#L1)
-  `roundWorkTimeTo`, `roundStartTimeTo`, `roundEndTimeTo` — `5M`, `QUARTER`, `HALF`, `HOUR`
-  или `null`; пропуск сохраняет старое значение. Отсутствие `advancedCfg` допустимо
-  только у проекта. Неизвестные исходные поля сохраняются, новые отклоняются.
+- [Tags](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tag/store/tag.reducer.ts#L355-L368):
+  only `tag.ids` changes. A full reorganization is required, including `TODAY` and system tags
+  if present. A single length check in SP is insufficient to prevent ID substitution.
+- [Projects](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.ts#L256-L303):
+  Only `project.ids` are changed. The existing `INBOX_PROJECT` comes first; in the full list,
+  Inbox may be included or omitted. [Partial
+  lists](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.spec.ts#L19-L81)
+  are accepted without Inbox and only when the composition of one group matches exactly:
+  visible non-archived → append archived ones, then hidden ones; all non-archived → append
+  archived; archived → place all non-archived ones before them. Added groups preserve their
+  original order. In the first SP branch, the project is added twice simultaneously — both
+  archived and hidden. In case of such intersection, mixed composition, or risk of
+  re-inserting Inbox — `REFERENCE`.
+- [Project
+  settings](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.reducer.ts#L233-L254)
+  and [tag
+  settings](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tag/store/tag.reducer.ts#L370-L387):
+  according to the
+  [model](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/work-context/work-context.model.ts#L40-L42),
+  only `sectionKey: "worklogExportSettings"` is allowed.
+  [WorkContextService](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/work-context/work-context.service.ts#L834-L855)
+  selects the action based on the active context type. SP [passes export
+  settings](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/worklog/worklog-export/worklog-export.component.ts#L228-L235);
+  the reducer superficially merges `data` with the previous section, completely replacing
+  `cols`. A non-empty set of [model
+  fields](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/worklog/worklog.model.ts#L59-L92)
+  is permitted: after merging, `cols` (recurrences and `[]` are possible), `groupBy`, and
+  `separateTasksBy` are required.
+  [Rounding](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/util/round-time-option.model.ts#L1)
+  options `roundWorkTimeTo`, `roundStartTimeTo`, `roundEndTimeTo` — `5M`, `QUARTER`, `HALF`,
+  `HOUR`, or `null`; omitting preserves the original value. Absence of `advancedCfg` is
+  allowed only for projects. Unknown original fields are preserved; new fields are rejected.
 
-## Effects и проверка
+## Effects and check
 
-В [реестре meta-reducers](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/meta-reducer-registry.ts#L134-L171)
-не найдено дополнительных переходов для этих действий. При [bulk replay](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/bulk-hydration.meta-reducer.ts#L18-L42)
-отдельные действия не попадают в Effects. [Перенос backlog](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.effects.ts#L61-L72)
-слушает другой `updateProject`, [ремонт TODAY](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tag/store/tag.effects.ts#L168-L189)
-защищён от запуска во время синхронизации. Перестановка контекстов не меняет `taskIds`
-или `menuTree`: [меню записывается отдельными действиями](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/menu-tree/menu-tree.service.ts#L175-L181).
-Вызовов обоих MOV из рабочего UI этой ревизии не найдено.
+No additional transitions for these actions were found in the [meta-reducer
+registry](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/meta-reducer-registry.ts#L134-L171).
+During [bulk
+replay](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/bulk-hydration.meta-reducer.ts#L18-L42),
+individual actions do not reach Effects. [Backlog
+transfer](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/project/store/project.effects.ts#L61-L72)
+listens to a different `updateProject`, and [TODAY
+repair](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tag/store/tag.effects.ts#L168-L189)
+is guarded against running during sync. Reordering contexts does not change `taskIds` or
+`menuTree`: [menu changes have separate
+actions](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/menu-tree/menu-tree.service.ts#L175-L181).
+No calls to either MOV action were found in this revision’s production UI.
 
-[Тесты](../../test/context-order.test.ts) вызывают модуль напрямую. Результат `reduce` сравнивается
-с ожидаемым состоянием всего корня NgRx; расхождение или исключение — `REDUCER`.
-Отдельно в Node через esbuild (`write: false`) из указанного checkout собраны оригинальные
-creators, `OperationCaptureService`, [конвертер](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/operation-converter.util.ts#L403-L430),
-bulk/section/project/tag meta-reducers и reducers проектов, тегов, задач и меню.
-Для 12 синтетических JSON-операций (5 вариантов порядка проектов, порядок тегов,
-2 одноэлементных MOV, по 2 UPD каждого типа) совпали прямое применение, bulk replay
-и MCP после сопоставления имён срезов. Отдельно воспроизведён дубль скрытого архивного
-проекта и проверен отказ MCP. Оболочка собрана по коду захвата и нормализации сервера;
-полный клиент, Web и обмен с SuperSync в этой проверке не запускались.
+[Tests](../../test/context-order.test.ts) invoke the module directly. The result of `reduce`
+is compared against the expected state of the entire root NgRx; a discrepancy or exception
+triggers `REDUCER`. Separately, in Node via esbuild (`write: false`) from the specified
+checkout, original creators, `OperationCaptureService`,
+[converter](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/operation-converter.util.ts#L403-L430),
+bulk/section/project/tag meta-reducers, and reducers for projects, tags, tasks, and menus are
+compiled. For 12 synthetic JSON operations (5 project order variants, tag order, 2
+single-element MOV, 2 UPD operations of each type), direct application, bulk replay, and MCP
+align after slice name matching. The duplication of a hidden archived project is separately
+replayed, and MCP rejection is verified. The wrapper is built from the capture and server
+normalization code; the full client, Web, and communication with SuperSync were not launched
+in this test.

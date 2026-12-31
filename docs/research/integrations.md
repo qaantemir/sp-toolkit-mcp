@@ -1,122 +1,115 @@
-# Провайдеры, плагины и напоминания · SP 20.4.0, схема 4
+# Providers, Plugins, and Reminders · SP 20.4.0, schema 4
 
-Проверена ревизия `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`.
-[Модуль](../../src/integrations.ts) работает с уже полученным состоянием SuperSync.
-Он не подключается к провайдерам, не запускает плагины и не доставляет уведомления.
-Проверка синтетическая: исходники, NgRx и запросы. Независимая сверка этих
-переходов с SP Web и облаком в это исследование не входит.
+[Русский](integrations.ru.md) · [Documentation](../README.md)
 
-## Публичные проекции
+Revision `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8` has been verified.
+[Module](../../src/integrations.ts) operates with the already acquired SuperSync state. It
+does not connect to providers, does not launch plugins, and does not deliver notifications.
+The verification is synthetic: sources, NgRx, and requests. Independent verification of these
+transitions against SP Web and the cloud is not included in this study.
 
-Для списков — `limit` (1–100, по умолчанию 20) и `offset` (от 0).
-Пример: `list_plugins` с `{"limit":10,"offset":0}`. Статистика принимает `{}`.
+## Public projections
 
-|Запрос|Функция|Результат|
+For lists — `limit` (1–100, default 20) and `offset` (from 0). Example: `list_plugins` with
+`{"limit":10,"offset":0}`. Statistics accepts `{}`.
+
+|Request|Function|Result|
 |---|---|---|
-|`list_issue_providers`|`issueProviderRows`|`id`, `issueProviderKey`, `isEnabled` в порядке `ids`. Для `plugin:…` возвращается категория `PLUGIN`.|
-|`list_plugins`|`pluginMetadataRows`|`id`, `isEnabled` в порядке записей метаданных. Это сохранённый выбор пользователя, а не список запущенных плагинов.|
-|`get_plugin_storage_stats`|`pluginUserDataSummary`|`entries` — число записей; `plugins` — число разных владельцев до первого `:`. Владелец может отсутствовать в метаданных.|
-|`list_legacy_reminders`|`legacyReminderRows`|`id`, `type` (`TASK` или `NOTE`), `relatedId`, `remindAt` из старого массива снимка. Ссылка может быть устаревшей.|
-|`list_reminders`|`reminderRows`|`taskId`, `kind` (`schedule` или `deadline`), `remindAt` в Unix-мс. Сначала расписание, затем дедлайн, в каждой группе порядок задач.|
+|`list_issue_providers`|`issueProviderRows`|`id`, `issueProviderKey`, `isEnabled` in order `ids`. For `plugin:…` the category `PLUGIN` is returned.|
+|`list_plugins`|`pluginMetadataRows`|`id`, `isEnabled` in the order of metadata entries. This is the user's saved selection, not a list of currently running plugins.|
+|`get_plugin_storage_stats`|`pluginUserDataSummary`|`entries` — number of entries; `plugins` — number of different owners before the first `:`. The owner may be missing from metadata.|
+|`list_legacy_reminders`|`legacyReminderRows`|`id`, `type` (`TASK` or `NOTE`), `relatedId`, `remindAt` from the legacy snapshot array. The reference may be stale.|
+|`list_reminders`|`reminderRows`|`taskId`, `kind` (`schedule` or `deadline`), `remindAt` in Unix ms. Scheduled times first, then deadlines, in task order within each group.|
 
-Проекции исключают настройки, адреса, локальные пути, поисковые выражения,
-названия напоминаний, ключи и содержимое хранилища. Даже суффикс ключа
-плагина — произвольный пользовательский текст. Указание ключа или поля для
-извлечения не поддерживается. Идентификаторы ограничены `A–Z a–z 0–9 _ -`,
-до 255 символов; исключены имена прототипа, `null` и `undefined`. Для
-публичных ID дополнительно отсекаются характерные форматы учётных данных
-и непрерывные буквенно-цифровые участки от 28 символов. Это уже, чем
-[проверка манифеста SP][manifest]. Отсутствующий срез — `MISSING_SLICE`,
-неверная форма — `SNAPSHOT`, нарушенные связи или индекс — `REFERENCE`.
-Пустой массив и отсутствие среза различаются.
+Projections exclude settings, addresses, local paths, search expressions, reminder names,
+keys, and storage content. Even the plugin key suffix is arbitrary user text. Specifying a key
+or field for extraction is not supported. Identifiers are limited to `A–Z a–z 0–9 _ -`, up to
+255 characters; prototype names, `null`, and `undefined` are excluded. Public IDs additionally
+exclude characteristic credential formats and continuous alphanumeric segments of 28
+characters or more. This is already more stringent than [SP manifest verification][manifest].
+A missing slice is represented as `MISSING_SLICE`, incorrect format as `SNAPSHOT`, broken
+relationships or indexes as `REFERENCE`. Empty arrays and missing slices are distinguished.
 
-## Контракт входящих операций
+## Incoming Operation Contract
 
-В [реестре][registry] `issueProvider` — адаптер `ids` + `entities`, а
-`pluginMetadata`, `pluginUserData` и `reminders` — самостоятельные массивы.
-См. [модели снимка][models], [валидаторы][validators] и [HTTP-схему][http].
-Имена сверены с [ActionType][types], коды — с [OpType][ops].
-[Захват][capture] переносит свойства действия без `type` и `meta` в
-`actionPayload`; для этих действий [список `entityChanges` пуст][changes].
-Первая позиция `entityIds` становится `entityId`. Одиночная операция допускает
-отсутствие `entityIds` или массив ровно из своего ID. У групповых операций
-требуется точный упорядоченный список из 1–1000 уникальных ID, даже если
-выбран один провайдер.
+In the [registry][registry], `issueProvider` uses an `ids` + `entities` adapter, while
+`pluginMetadata`, `pluginUserData` and `reminders` are separate arrays. See [snapshot
+models][models], [validators][validators] and the [HTTP schema][http]. Names were checked
+against [ActionType][types], codes against [OpType][ops]. [Capture][capture] moves action
+properties except `type` and `meta` into `actionPayload`. For these actions [the
+`entityChanges` list is empty][changes]. The first element of `entityIds` becomes `entityId`.
+A single operation allows either no `entityIds` or an array containing only its own ID. Bulk
+operations require the exact ordered list of 1–1000 unique IDs, even for one provider.
 
-`applyIntegration` сверяет незашифрованные метаданные с расшифрованным
-payload. Проверяются точная оболочка, разрешённые поля, ссылки и полное
-состояние после вызова оригинального reducer с [метаданными replay][converter].
-Ошибки
-`DELTA`, `UNSUPPORTED`, `REFERENCE`, `REDUCER` не содержат входных значений.
-Неизвестные переходы, произвольные патчи, LWW и побочные дельты не допускаются.
+`applyIntegration` performs verification of unencrypted metadata against the decrypted
+payload. It checks the exact envelope, allowed fields, references, and the complete state
+after invoking the original reducer with the [replay metadata][converter]. Errors `DELTA`,
+`UNSUPPORTED`, `REFERENCE`, `REDUCER` do not include input values. Unknown transitions,
+arbitrary patches, LWW, and side delta changes are not permitted.
 
-|Действие|Сущность / код|Поддержанная форма|
+|Action|Entity / code|Supported format|
 |---|---|---|
-|`[IssueProvider/API] Add IssueProvider`|`ISSUE_PROVIDER / CRT`|Новый `issueProvider.id`; только современный провайдер плагина с согласованным `pluginId`, ключом и непрозрачным объектом `pluginConfig`.|
-|`[IssueProvider/API] Update IssueProvider`|`ISSUE_PROVIDER / UPD`|`issueProvider: {id, changes}`; непустое подмножество общих типизированных полей, без смены ID, вида и конфигурации подключения.|
-|`[IssueProvider/API] Sort IssueProviders First`|`ISSUE_PROVIDER / MOV`|Провайдеры из `ids` переходят в начало списка в указанном порядке. Остальные сохраняют относительный порядок.|
-|`[Task Shared] deleteIssueProvider`, `deleteIssueProviders`|`ISSUE_PROVIDER / DEL`|`issueProviderId` или `ids`, `taskIdsToUnlink: []`. Только при отсутствии связей с активными задачами и обоими архивами.|
-|`[Plugin] Upsert Metadata`, `[Plugin] Upsert User Data`|`PLUGIN_METADATA`, `PLUGIN_USER_DATA` / `UPD`|`pluginMetadata: {id, isEnabled}` или `pluginUserData: {id, data}`. Полная замена на месте или добавление в конец.|
-|`[Plugin] Delete Metadata`, `[Plugin] Delete User Data`|те же / `DEL`|`pluginId` — точный существующий ID в соответствующем массиве. Для данных это может быть составной ключ.|
-|`[Task Shared] clearDeadlineReminder`|`TASK / UPD`|`taskId` существующей задачи с `deadlineRemindAt`. Снимается только это напоминание.|
+|`[IssueProvider/API] Add IssueProvider`|`ISSUE_PROVIDER / CRT`|New `issueProvider.id`; only modern plugin provider with agreed `pluginId`, key, and opaque `pluginConfig` object.|
+|`[IssueProvider/API] Update IssueProvider`|`ISSUE_PROVIDER / UPD`|`issueProvider: {id, changes}`; non-empty subset of common typed fields, without changing ID, type, or connection configuration.|
+|`[IssueProvider/API] Sort IssueProviders First`|`ISSUE_PROVIDER / MOV`|Issue providers from `ids` move to the beginning of the list in the specified order. The rest maintain their relative order.|
+|`[Task Shared] deleteIssueProvider`, `deleteIssueProviders`|`ISSUE_PROVIDER / DEL`|`issueProviderId` or `ids`, `taskIdsToUnlink: []`. Only when no active task or task in either archive references the provider.|
+|`[Plugin] Upsert Metadata`, `[Plugin] Upsert User Data`|`PLUGIN_METADATA`, `PLUGIN_USER_DATA` / `UPD`|`pluginMetadata: {id, isEnabled}` or `pluginUserData: {id, data}`. Full replacement in place or append.|
+|`[Plugin] Delete Metadata`, `[Plugin] Delete User Data`|same / `DEL`|`pluginId` — exact existing ID in the corresponding array. For data this may be a composite key.|
+|`[Task Shared] clearDeadlineReminder`|`TASK / UPD`|`taskId` of an existing task with `deadlineRemindAt`. Only removes this specific reminder.|
 
-### Границы совместимости
+### Compatibility boundaries
 
-- **Провайдеры.** [Creators][provider-actions], [модель][provider-model] и
-  [reducer][provider-reducer] различают добавление, частичное изменение и
-  сортировку. Проверяются индекс, `defaultProjectId`, `defaultTagIds` и
-  `issueProviderId` активных задач. В отличие от [валидатора SP][forward],
-  этот модуль принимает только известные ключи и ограниченный формат `plugin:…`.
-  Для встроенных провайдеров доступны заголовки и общие поля обновления,
-  например [закрепление поиска][pin]. Создание встроенного провайдера,
-  [сохранение всей формы][editor], переход из старого формата через
-  `withPluginShape` и изменения `pluginConfig` исключены. Изменение
-  конфигурации может включать [действия календаря][calendar]. Для удаления
-  [создатели][delete-actions] передают подсказку, но [meta-reducer][unlink]
-  дополнительно сканирует активные задачи получателя, а [обработчик][archive]
-  вызывает [отвязку в архиве][archive-tasks]. Поэтому даже пустая подсказка
-  не разрешает пропустить эти проверки. Связанные удаления требуют реализации
-  и сверки обеих частей каскада. Локальный [OAuth effect][oauth] не создаёт
-  дополнительной операции синхронизации.
-- **Плагины.** [Модели][plugin-model], [creators][plugin-actions] и reducers
-  [метаданных][plugin-meta] и [данных][plugin-data] не объединяют записи.
-  [Ключ][keys] — `pluginId` или `pluginId:key`; двоеточия внутри `key`
-  допустимы. [Сервис][persist] удаляет каждый ключ отдельной операцией.
-  Строка переносится как есть, без вызова [кодека][codec], распаковки и
-  интерпретации. Запрос статистики читает только идентификаторы. Клиентский
-  [hook][hook] наблюдает срез, но сам не создаёт операций.
-- **Напоминания.** Для [старой модели][legacy] [reducer][legacy-reducer]
-  обрабатывает лишь `loadAllData`. Самостоятельный `REMINDER` не подтверждён
-  как обычная дельта. [Миграция][migration] старой копии отдельна от replay.
-  [Сервис][reminders] собирает напоминания по [двум селекторам][selectors]
-  для незавершённых задач неархивных проектов; у задачи возможны оба вида.
-  Настройки доставки и локальное подавление окна здесь не учитываются.
-  [Снятие напоминания дедлайна][clear] проходит через [meta-reducer][deadline].
-  [Effect завершения][done] может породить отдельное действие; самостоятельно
-  создавать его при воспроизведении завершения нельзя.
+- **Providers.** [Creators][provider-actions], [model][provider-model] and
+  [reducer][provider-reducer] distinguish between addition, partial updates, and sorting. The
+  indexes, `defaultProjectId`, `defaultTagIds`, and `issueProviderId` of active tasks are
+  verified. Unlike the [SP validator][forward], this module accepts only known keys and a
+  limited format `plugin:…`. For built-in providers, headers and common update fields are
+  available, such as [search anchoring][pin]. Creating a built-in provider, [saving the entire
+  form][editor], transitioning from the old format via `withPluginShape`, and modifications to
+  `pluginConfig` are excluded. Configuration changes may include [calendar actions][calendar].
+  For deletion, [creators][delete-actions] provide a hint, but the [meta-reducer][unlink]
+  additionally scans active tasks of the receiver, and the [handler][archive] triggers
+  [unbinding from archive][archive-tasks]. Thus, even an empty hint does not allow skipping
+  these checks. Cascaded deletions require implementation and verification of both parts of
+  the cascade. A local [OAuth effect][oauth] does not generate additional synchronization
+  operations.
+- **Plugins.** [Models][plugin-model], [creators][plugin-actions] and reducers of
+  [metadata][plugin-meta] and [data][plugin-data] do not merge entries. [Key][keys] —
+  `pluginId` or `pluginId:key`; colons inside `key` are allowed. [Service][persist] removes
+  each key individually. The string is transferred as-is, without calling the [codec][codec],
+  unpacking, or interpretation. The statistics request reads only identifiers. Client-side
+  [hook][hook] observes a state slice but does not generate operations itself.
+- **Reminders.** For the [old model][legacy], the [reducer][legacy-reducer] processes only
+  `loadAllData`. A standalone `REMINDER` is not confirmed as a regular delta.
+  [Migration][migration] of the old copy is separate from replay. The [service][reminders]
+  collects reminders via [two selectors][selectors] for unfinished tasks in non-archived
+  projects; tasks may have both types. Delivery settings and local window suppression are not
+  taken into account here. [Deadline reminder cancellation][clear] goes through the
+  [meta-reducer][deadline]. The [effect of completion][done] may generate a separate action;
+  it is not possible to create it independently during replay of completion.
 
-Настройки подключений, миграцию старой базы и управление данными плагинов
-выполняют в оригинальном SP. Если журнал вышел за указанные границы, чтение
-останавливается: продолжать с пропущенным событием нельзя.
+Connection settings, migration of the old database, and plugin data management are performed
+in the original SP. If the journal exceeds the specified boundaries, reading stops: it is
+impossible to continue from the skipped event.
 
-## Подключение и проверка
+## Integration and verification
 
-- [Генератор][generator]: `issueProvider: 'issue/store/issue-provider'`,
+- [Generator][generator]: `issueProvider: 'issue/store/issue-provider'`,
   `pluginMetadata: '../plugins/store/plugin-metadata'`,
-  `pluginUserData: '../plugins/store/plugin-user-data'`. Для напоминания дедлайна
-  уже используется `taskSharedDeadlineMetaReducer`. Для legacy-массива отдельный
-  reducer дельт не нужен.
-- [Состояние](../../src/state.ts): `validateIntegrations(s)` при валидации,
-  `integrationTypes` и `applyIntegration` при replay. Для индекса
-  [каталога](../../scripts/catalog.mjs) — `integrations`.
-- [Фабрика](../../test/examples.ts): `issueProvider: group()`, `pluginMetadata: []`,
-  `pluginUserData: []`, `reminders: []`. [Запросы](../../src/queries.ts)
-  используют `page` и `list` для списков, `{}` для статистики.
-- Сверка AST для десяти названий, `entityType`, путей ID, кода операции и
-  `isBulk` с pinned creators дала 10/10 совпадений. [Тесты](../../test/integrations.test.ts)
-  проигрывают синтетические операции через диспетчер и проверяют отказы,
-  сохранение скрытых полей, границы каскадов и публичные результаты.
-  Локальный запуск без сборки: `node_modules/.bin/vitest run --no-cache test/integrations.test.ts test/queries.test.ts test/sessions.test.ts`.
+  `pluginUserData: '../plugins/store/plugin-user-data'`. Deadline reminders are already
+  handled by `taskSharedDeadlineMetaReducer`. A delta reducer for the legacy array is not
+  required.
+- [State](../../src/state.ts): `validateIntegrations(s)` during validation, `integrationTypes`
+  and `applyIntegration` during replay. For the index of the
+  [catalog](../../scripts/catalog.mjs) — `integrations`.
+- [Factory](../../test/examples.ts): `issueProvider: group()`, `pluginMetadata: []`,
+  `pluginUserData: []`, `reminders: []`. [Requests](../../src/queries.ts) use `page` and
+  `list` for lists, `{}` for statistics.
+- Verification of AST for ten names, `entityType`, ID paths, operation code, and `isBulk`
+  against pinned creators yielded 10/10 matches. [Tests](../../test/integrations.test.ts) lose
+  synthetic operations through the dispatcher and verify rejections, hidden field
+  preservation, cascade boundaries, and public results. Local run without build:
+  `node_modules/.bin/vitest run --no-cache test/integrations.test.ts test/queries.test.ts test/sessions.test.ts`.
 
 [registry]: https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/core/entity-registry.ts#L246-L346
 [models]: https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/model/model-config.ts#L49-L140

@@ -1,55 +1,58 @@
-# Независимая проверка маркера в SP Web
+# Independent marker verification in SP Web
 
-## Локальный прогон
+[Русский](cloud-browser.ru.md) · [Documentation](README.md)
 
-Поднять Compose и собрать `buildFrontend:e2e` по [инструкции](testing.md) в доверенном
-чистом checkout `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`. Проверяется HEAD, а не
-происхождение собранных файлов. Playwright берётся из checkout, Chromium — из
-`CHROMIUM` или `/usr/bin/chromium`. Для локального запуска нужен сервер статики из [testing.md](testing.md).
+## Local run
+
+Launch Compose and build `buildFrontend:e2e` according to [instructions](testing.md) in a
+trusted clean checkout `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`. Verification is performed
+on HEAD, not on the origin of the built files. Playwright is taken from the checkout, Chromium
+from `CHROMIUM` or `/usr/bin/chromium`. A static server from [testing.md](testing.md) is
+required for local execution.
 
 ```sh
 NODE_TLS_REJECT_UNAUTHORIZED=1 node scripts/browser.mjs "$sp" --web-only
 ```
 
-Второй клиент читает синтетическую задачу первого и новую задачу MCP, переименовывает
-последнюю через NgRx и записывает минуту за прошлый день. После каждого шага
-результат проверяет новый процесс SDK. `WEB_ROUNDTRIP_OK` —
-успех локального цикла. `cloud-browser.mjs` — модуль для двух указанных сценариев.
-Он не создаёт аккаунты и не передаёт настоящий токен в браузер даже на стенде.
+The second client reads the synthetic task from the first client and a new MCP task, renames
+the latter via NgRx, and logs a minute for the previous day. After each step, the result is
+verified against the new SDK process. `WEB_ROUNDTRIP_OK` — success of the local cycle.
+`cloud-browser.mjs` — module for the two specified scenarios. It does not create accounts and
+does not pass the actual token to the browser even on the test harness.
 
-## Вызов из live.mjs
+## Call from live.mjs
 
 ```sh
 NODE_TLS_REJECT_UNAUTHORIZED=1 node scripts/live.mjs --web "$sp"
 NODE_TLS_REJECT_UNAUTHORIZED=1 node scripts/live.mjs --web-roundtrip "$sp"
 ```
 
-Только после всех [проверок live](live.md), включая изоляцию выделенного аккаунта,
-авторизацию, E2EE, повторную проверку уникального маркера и `validate_state`:
+Only after all [live checks](live.md), including isolation of the dedicated account,
+authentication, E2EE, re-validation of the unique marker, and `validate_state`:
 
 ```js
 const { verifyCloudBrowser } = await import('./cloud-browser.mjs');
 await verifyCloudBrowser({ root, url, token, password, marker, markerId });
 ```
 
-`root` — путь к тому же checkout. Параметры передаются в памяти. Модуль не читает
-файлы окружения. Результат — `true` или ошибка `SP_WEB_<этап>`. Не включать отладочную
-трассировку, запись браузера или дампы. Использовать отдельный процесс без секретов
-в окружении. Для расшифровки пароль нужен временному контексту SP; вместо облачного
-токена он получает случайную строку. Локальная сборка обслуживается из каталога
-`.tmp/angular-dist/browser` через перехват Playwright. Service workers и WebSocket
-заблокированы. Только Node добавляет токен на фиксированном origin без редиректов.
-В `--web` разрешён только GET журнала. `--web-roundtrip` после изоляции и проверки
-прав допускает по одному POST на переименование собственной задачи и прибавление
-60 000 мс за прошлый день. Для локального тика используется `isBackfill:true`,
-чтобы [эффект Today](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task-related-model.effects.ts#L40-L75)
-не породил дополнительную операцию. Сверяются ID, тип, полное расшифрованное
-содержимое и seq; после — подтверждение, сравнение NgRx, чтение новым MCP,
-удаление собственной задачи и контроль базовых объектов. Любой лишний POST блокируется.
+`root` points to the same checkout. Parameters are passed in memory; the module reads no
+environment files. It returns `true` or fails with `SP_WEB_<stage>`. Do not enable tracing,
+browser recording or dumps. Use a separate process with no secrets in its environment. The
+temporary SP context needs the decryption password but receives a random string instead of the
+cloud token. Playwright intercepts requests to serve the local build from
+`.tmp/angular-dist/browser`. Service workers and WebSocket are blocked. Only Node adds the
+token, for a fixed origin without redirects. `--web` allows only journal GET requests. After
+isolation and permission checks, `--web-roundtrip` permits one POST to rename a task created
+by the test and one to add 60 000 ms for yesterday. The local tick uses `isBackfill:true` so
+the [Today
+effect](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task-related-model.effects.ts#L40-L75)
+does not create another operation. The harness checks IDs, type, full decrypted content and
+seq, then verifies acknowledgment, compares NgRx, reads via a fresh MCP process, deletes its
+own task and checks the baseline objects. Any extra POST is blocked.
 
-`--web "$sp"` после имени доменного профиля включает независимого наблюдателя.
-Он читает журнал без отправки, сравнивает записи задач, проектов, тегов, заметок,
-счётчиков, правил, Planner, секций, досок, метрик, времени и меню. При архивировании
-и возврате сравнивает также обе строки IndexedDB, включая дни сессий и метки.
-Игнорируется генерируемое на устройстве числовое `modified` задач. Несовпадение
-блокирует зачёт профиля даже при успешной проверке очистки.
+`--web "$sp"` after the domain profile name enables an independent observer. It reads the
+journal without sending, compares task entries, projects, tags, notes, counters, rules,
+Planner, sections, boards, metrics, time, and menus. During archiving and restoration, it also
+compares both IndexedDB strings, including session days and labels. Device-generated numeric
+`modified` task values are ignored. Discrepancies block profile credit even if cleanup
+verification succeeds.

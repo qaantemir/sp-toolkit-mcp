@@ -1,21 +1,26 @@
-# Матрица совместимости upstream
+# Upstream compatibility matrix
 
-[Методика и команды](upstream-compatibility.md) · [Функциональные ограничения](features.md)
+[Русский](upstream-matrix.ru.md) · [Documentation](README.md)
 
-|Кандидат|Схема|Статическая проверка|Основание|
+[Procedure and commands](upstream-compatibility.md) · [Feature limits](features.md)
+
+|Candidate|Schema|Static check|Basis|
 |---|---|---|---|
-|[SP 20.4.0](https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8)|4|compatible, база совпадает с HEAD|Локальный запуск checker; независимые проверки — [отчёт](readiness-report.md)|
-|Синтетический коммит README|4|compatible|[Тест](../test/upstream.node.mjs)|
-|Синтетическое повышение схемы и новое действие|5|review-required: schema, actions|[Тест](../test/upstream.node.mjs)|
-|Текущая основная ветка SP|не проверена|нет результата до запуска CI|Смотреть SHA в артефакте конкретного запуска|
+|[SP 20.4.0](https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8)|4|compatible, baseline matches HEAD|Local checker run; independent checks — [report](readiness-report.md)|
+|Synthetic README commit|4|compatible|[Test](../test/upstream.node.mjs)|
+|Synthetic schema bump and new action|5|review-required: schema, actions|[Test](../test/upstream.node.mjs)|
+|Current SP main branch|Not checked|No result until CI runs|See the SHA in the artifact for that run|
 
-|Группа|Что отслеживается|
+|Group|What is tracked|
 |---|---|
-|schema|`packages/shared-schema/`, включая версии, миграции и HTTP-контракты|
-|sync|`packages/sync-core/`, `packages/sync-providers/`, включая E2EE|
+|schema|`packages/shared-schema/`, including versions, migrations, and HTTP contracts|
+|sync|`packages/sync-core/`, `packages/sync-providers/`, including E2EE|
 |server|`packages/super-sync-server/`: src, prisma, package.json|
-|replay|`src/app/op-log/`, `src/app/root-store/`, включая реестр meta-reducers|
-|actions, reducers, effects, domain|Остальные `.ts` в `src/app/`, включая модели и вспомогательные функции|
-|dependencies|Корневые package.json, package-lock.json, pnpm-lock.yaml, yarn.lock|
+|replay|`src/app/op-log/`, `src/app/root-store/`, including the meta-reducers registry|
+|actions, reducers, effects, domain|Other `.ts` files in `src/app/`, including models and utility functions|
+|dependencies|Root package.json, package-lock.json, pnpm-lock.yaml, yarn.lock|
 
-Учитываются добавления, удаления и изменения; перенос виден как удаление и добавление. Исключены `*.spec.ts`. За пределами указанных путей изменения не обнаруживаются. Проверка по путям не определяет семантическую совместимость payload или поведение развёрнутого сервера.
+Additions, deletions, and modifications are taken into account; moves are visible as a
+deletion and an addition. `*.spec.ts` files are excluded. Changes outside the specified paths
+are not detected. Path-based verification does not determine semantic compatibility of the
+payload or the behavior of the deployed server.

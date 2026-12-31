@@ -1,82 +1,92 @@
-# `BACKUP_IMPORT`: смена корня при незавершённой записи
+# `BACKUP_IMPORT`: root change during unfinished write
 
-**Compose: 2/2.** Новый клиент и полное перечитывание на прежнем подключении
-восстановили снимок. Инкрементальное чтение со старого корня остановилось с
-`CLOCK` или `ORDER`. В обоих случаях MCP сохранил очередь и таймер и не отправил
-старую запись повторно. [Тест](../../test/backup-import.test.ts) проверяет
-входящую операцию, а не восстановление резервной копии через интерфейс SP.
+[Русский](backup-import.ru.md) · [Documentation](../README.md)
 
-## Контракт SP 20.4.0 · `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`
+**Compose: 2/2.** The new client and full re-read on the previous connection restored the
+snapshot. Incremental reading from the old root stopped at `CLOCK` or `ORDER`. In both cases,
+MCP preserved the queue and timer and did not resend the old entry.
+[Test](../../test/backup-import.test.ts) verifies the incoming operation, not the restoration
+of a backup through the SP interface.
+
+## SP Contract 20.4.0 · `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`
 
 - [BackupService](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/backup/backup.service.ts#L435-L470)
-  создаёт новый `clientId`, часы `{[clientId]: 1}` и UUIDv7 операции. Локальный
-  `entityId` равен ID операции. В [запрос снимка](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/sync-providers/src/super-sync/super-sync.ts#L389-L434)
-  передаётся `opId`, а не `entityId`. [Зашифрованное состояние](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/operation-log-upload.service.ts#L924-L961)
-  передаётся целиком в `state`, без оболочки обычной дельты. Для `BACKUP_IMPORT`
-  [reason = `recovery`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/operation-log-upload.service.ts#L1109-L1122),
+  creates a new `clientId`, clock `{[clientId]: 1}` and a UUIDv7 operation ID. The local
+  `entityId` equals the operation ID. The [snapshot
+  request](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/sync-providers/src/super-sync/super-sync.ts#L389-L434)
+  sends `opId`, not `entityId`. The entire [encrypted
+  state](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/operation-log-upload.service.ts#L924-L961)
+  goes into `state`, without an ordinary delta envelope. For `BACKUP_IMPORT`, [reason =
+  `recovery`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/operation-log-upload.service.ts#L1109-L1122),
   `syncImportReason = BACKUP_RESTORE`.
-- **Важное отличие лаборатории:** [оригинальный загрузчик](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/operation-log-upload.service.ts#L316-L325)
-  запрашивает `isCleanSlate: true`. [HTTP-контракт](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/shared-schema/src/supersync-http-contract.ts#L120-L143)
-  допускает отсутствие флага. Тест его опускает и добавляет снимок **того же
-  состояния** в собственный одноразовый журнал. История сохраняется. Очистка
-  журнала, замена данных и поведение Web после такой очистки не проверялись.
-- `POST /api/sync/snapshot` [создаёт](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.routes.snapshot-handler.ts#L232-L254)
-  `ALL / [SP_ALL] Load(import) all data` с `opType` из `snapshotOpType`.
-  Без этого поля получится `SYNC_IMPORT`, даже при `reason: recovery`.
-  В отличие от [причинного `REPAIR`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.service.ts#L419-L450),
-  импорт меняет границу допустимого курсора записи. [SP отбрасывает операции,
-  не учитывающие импорт](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/sync-import-filter.service.ts#L22-L41).
-- `GET /api/sync/ops` [начинает выдачу с импорта](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-download.service.ts#L217-L267)
-  даже для ненулевого `sinceSeq` перед ним. `op.vectorClock` содержит только
-  нового автора; [агрегат `snapshotVectorClock`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-upload.service.ts#L564-L575)
-  в этом эксперименте включал также предыдущих авторов. Он не подтверждает
-  принятие конкретного старого запроса.
+- **Important difference of the lab:** [original
+  loader](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/operation-log-upload.service.ts#L316-L325)
+  requests `isCleanSlate: true`. [HTTP
+  contract](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/shared-schema/src/supersync-http-contract.ts#L120-L143)
+  allows the absence of this flag. The test omits it and adds a snapshot **of the same state**
+  to its own one-time journal. The history is preserved. Journal clearing, data replacement,
+  and Web behavior after such clearing have not been verified.
+- `POST /api/sync/snapshot`
+  [creates](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.routes.snapshot-handler.ts#L232-L254)
+  `ALL / [SP_ALL] Load(import) all data` with `opType` from `snapshotOpType`. Without this
+  field, `SYNC_IMPORT` will result, even when `reason: recovery`. Unlike [causal
+  `REPAIR`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.service.ts#L419-L450),
+  import changes the boundary of the acceptable write cursor. [SP discards operations that do
+  not account for
+  import](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/sync/sync-import-filter.service.ts#L22-L41).
+- `GET /api/sync/ops` [starts delivering from
+  import](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-download.service.ts#L217-L267)
+  even for non-zero `sinceSeq` before it. `op.vectorClock` contains only the new writer;
+  [aggregate
+  `snapshotVectorClock`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-upload.service.ts#L564-L575)
+  in this experiment also included previous writers. It does not confirm acceptance of a
+  specific old request.
 
-## Наблюдения на реальном сервере
+## Observations on the real server
 
-Оба журнала начались с зашифрованного `SYNC_IMPORT` схемы 4 на seq 1. В первом
-создание задачи осталось локальным. Во втором сервер принял создание на seq 2,
-клиент проверил запись через GET, но до локального `confirm()` сохранили очередь.
-Это остановка перед подтверждением, без имитации сетевого сбоя.
+Both journals started with an encrypted `SYNC_IMPORT` schema 4 at sequence 1. In the first
+case, task creation remained local. In the second case, the server accepted the creation at
+sequence 2, the client verified the entry via GET, but before the local `confirm()`, it
+preserved the queue. This is a halt before confirmation, without simulating a network failure.
 
-|Состояние очереди|Seq импорта|Чтение со старого курсора|После импорта|
+|Queue state|Import seq|Reading from old cursor|After import|
 |---|---:|---|---|
-|Подготовлена, без POST|2|1 → 2: `CLOCK`|Задачи нет; дельта второго устройства на seq 3|
-|Принята, без локального подтверждения|3|1 → 3: `ORDER`; 2 → 3: `CLOCK`|Задача присутствует один раз; дельта на seq 4|
+|Prepared, without POST|2|1 → 2: `CLOCK`|No tasks; delta of the second device at seq 3|
+|Accepted, without local confirmation|3|1 → 3: `ORDER`; 2 → 3: `CLOCK`|Task present once; delta on seq 4|
 
-Для каждого `sinceSeq` от 0 до `seq импорта − 1` сервер вернул только новый
-снимок с исходным ID и тем же шифртекстом, без `gapDetected: true`. Отдельная
-[проверка ID в тестовой БД](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/test-routes.ts#L215-L272)
-подтвердила, что прежние операции физически остались. Это пропуск при выдаче,
-а не проверка физического удаления истории при compaction.
+For each `sinceSeq` from 0 to `seq import − 1`, the server returned only a new snapshot with
+the original ID and the same ciphertext, without `gapDetected: true`. A separate [ID
+verification in the test
+database](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/test-routes.ts#L215-L272)
+confirmed that previous operations physically remained. This is a skip during delivery, not a
+check for physical history deletion during compaction.
 
-В [replay MCP](../../src/client.ts) новый снимок с агрегированными часами
-принимается на холодном старте. При обычном pull проверка последовательности
-отсекает скачок seq, а часы самой соседней операции не покрывают старые часы.
-Полное перечитывание через `pull()` без курсора восстановило базу на том же
-подключении. В [MCP](../../src/server.ts) этому соответствует `sync_pull` с
-`{"rebuild":true}`; сам вызов через транспорт в этот тест не входит.
-Проверены равенство состояния снимку, состав часов и новый корень `seen`.
-После него переименование задачи другим устройством прочитано и инкрементально,
-и с нуля.
+In [replay MCP](../../src/client.ts) a new snapshot with aggregated clock time is accepted on
+cold start. During normal pull, sequence order validation rejects a seq jump, and the clock of
+the adjacent operation does not cover the old clock. A full re-read via `pull()` without
+cursor restored the database on the same connection. In [MCP](../../src/server.ts) this
+corresponds to `sync_pull` with `{"rebuild":true}`; the actual transport call in this test is
+not included. State equality with the snapshot, clock composition, and new root `seen` have
+been verified. After that, task renaming by another device is read and processed both
+incrementally and from scratch.
 
-После переподключения `get_pending_operations` вернул исходный ID и `conflict`,
-`get_active_timer` — `detached: true`. `sync_push` для обеих записей и
-`rebase_prepared_task` для неотправленной вернули `OUTBOX` без POST.
-Шифртексты обеих строк SQLite совпали с исходными и после следующей дельты.
-Даже совпадение задачи в снимке не заменяет квитанцию: старый ID недоступен
-через обычный журнал. Сохраните каталог очереди и сверьте результат перед
-дальнейшей записью. Полное перечитывание само по себе конфликт не закрывает.
+After reconnection, `get_pending_operations` returned the original ID and `conflict`,
+`get_active_timer` returned `detached: true`. `sync_push` for both entries and
+`rebase_prepared_task` for the unsent one returned `OUTBOX` without POST. The SQLite
+ciphertexts for both strings matched the originals and remained consistent after the next
+delta. Even matching a task in the snapshot does not replace the receipt: the original ID is
+inaccessible through the regular journal. Save the queue directory and verify the result
+before further writing. A full replay by itself does not resolve the conflict.
 
-## Воспроизведение
+## Replay
 
-В [локальном Compose](../testing.md#реальный-сервер) с образом
-`supersync-mcp-lab:6104ba7`, Node 26.13.0 и Vitest 4.1.12:
+In [local Compose](../testing.md#real-server) with image `supersync-mcp-lab:6104ba7`, Node
+26.13.0 and Vitest 4.1.12:
 
 ```sh
 NODE_TLS_REJECT_UNAUTHORIZED=1 RUN_SP_LAB=1 node_modules/.bin/vitest run test/backup-import.test.ts
 ```
 
-Фиксированный адрес `127.0.0.1:19876`, два новых случайных аккаунта, отдельные
-пароли E2EE и временные каталоги. После сверки всех ID удалены только эти два
-аккаунта по их `userId`; сервер подтвердил оба удаления. Облако не использовалось.
+Fixed address `127.0.0.1:19876`, two new random accounts, separate E2EE passwords and
+temporary directories. After verification of all IDs, only these two accounts were deleted by
+their `userId`; the server confirmed both deletions. The cloud was not used.

@@ -1,33 +1,35 @@
-# Изолированные проверки официального SuperSync
+# Isolated checks against the official SuperSync service
 
-Только локально, с явным разрешением, в отдельном системном профиле и на
-отдельном тестовом аккаунте. Не запускайте на личной базе, в публичном CI
-или на непроверенном коде. Перед записью остановите остальных авторов, проверьте
-их очереди и исходное состояние. Сохраняйте реестр созданных ID приватно.
-Не удаляйте маркер и чужие данные; не используйте сброс или полный импорт.
+[Русский](live.ru.md) · [Documentation](README.md)
 
-1. Создать изолированный браузерный профиль, без данных и авторизации основного SP.
-   На [SuperSync](https://sync.super-productivity.com) выбрать Register → Register
-   with Email (подтвердить почту) либо Register with Passkey. Проверить тестовый
-   адрес на странице. На панели аккаунта — **Copy Token**, не Replace Token.
-   См. [шаблон сервера](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/templates/index.template.html).
-2. Открыть чистый [SP](https://app.super-productivity.com). Сгенерировать UUID
-   (`node -p "crypto.randomUUID()"`). Создать только синтетическую задачу с точным
-   заголовком `SP-TEST-<UUID>` без угловых скобок. Не импортировать личную базу.
-   Для чистого начального снимка сделать это до подключения синхронизации.
-3. В Settings → Sync выбрать SuperSync, сверить адрес, вставить Access Token,
-   сохранить и задать отдельный пароль сквозного шифрования при предложении SP.
-   Дождаться успешной синхронизации. Если предлагается заменить существующие
-   серверные данные, остановиться и заново проверить профиль и аккаунт.
-4. В корне проекта создать **новый** файл без перезаписи существующего:
+Run locally, only with explicit permission, a separate OS profile and a dedicated test
+account. Never run against personal data, in public CI or with unverified code. Before
+writing, stop all other writers and check their queues and the baseline state. Keep a private
+registry of IDs created by the test. Do not remove the marker or anyone else’s data. Never
+reset sync or perform a full import.
+
+1. Create an isolated browser profile without data or credentials from the primary SP account.
+   On [SuperSync](https://sync.super-productivity.com) select Register → Register with Email
+   (verify the email) or Register with Passkey. Check the test address on the page. Select
+   **Copy Token** on the account dashboard, not Replace Token. See the [server
+   template](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/templates/index.template.html).
+2. Open a clean [SP](https://app.super-productivity.com) instance. Generate a UUID
+   (`node -p "crypto.randomUUID()"`). Create only a synthetic task titled exactly
+   `SP-TEST-<UUID>` without the angle brackets. Do not import personal data. Do this before
+   connecting sync for a clean initial snapshot.
+3. In Settings → Sync select SuperSync, verify the address, enter the Access Token, save, and
+   set a separate password for end-to-end encryption when prompted by SP. Wait for successful
+   synchronization. If offered to replace existing server data, stop and recheck the profile
+   and account.
+4. In the root of the project create a **new** file without overwriting the existing one:
 
    ```sh
    (umask 077; set -C; : > .env.live)
    ```
 
-   Заполнить локальным редактором без резервных копий. Секреты не помещать в
-   историю shell, чат, конфигурацию агента или артефакты. Для значений с `#`
-   использовать кавычки согласно `node:util.parseEnv`.
+   Fill it in using a local editor with backups disabled. Keep secrets out of shell history,
+   chat, agent configuration and artifacts. Quote values containing `#` as required by
+   `node:util.parseEnv`.
 
    ```dotenv
    SP_TEST_SYNC_URL=https://sync.super-productivity.com
@@ -40,101 +42,91 @@
    SP_LIVE_WRITE_TESTS_ENABLED=false
    ```
 
-5. `NODE_TLS_REJECT_UNAUTHORIZED=1 npm run test:live`. Скрипт проверяет владельца,
-   режим файла, origin, флаги, формат маркера, делает `search_tasks` и
-   `validate_state`, закрывает MCP и повторяет проверку с нуля. Единственный
-   точный маркер — защита от перепутанной тестовой базы, не авторизация записи.
-   `LIVE_READ_MARKER_OK` относится только к этим двум запросам. При отказе
-   проверить этап CONFIG / CONNECT / MARKER / VALIDATE, не пересылать секреты.
-6. После проверки закрыть тестовый профиль. Сохранить `.env.live` с правами `0600`
-   для следующих разрешённых прогонов. Скрипт не создаёт и не удаляет
-   данные в облаке в режиме чтения. Не удалять маркер.
+5. Run `NODE_TLS_REJECT_UNAUTHORIZED=1 npm run test:live`. The script checks ownership, file
+   permissions, origin, flags and marker format. It runs `search_tasks` and `validate_state`,
+   closes MCP and repeats from scratch. A single exact marker guards against connecting to the
+   wrong test database. It does not authorize writes. `LIVE_READ_MARKER_OK` covers only those
+   two queries. On failure check the CONFIG / CONNECT / MARKER / VALIDATE stage without
+   sharing secrets.
+6. After verification, close the test profile. Save the `.env.live` file with permissions
+   `0600` for subsequent allowed runs. The script does not create or delete data in the cloud
+   in read mode. Do not remove the marker.
 
-В [api.ts](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/api.ts)
-есть userId в JWT; GET ops не принимает ID целевого аккаунта. Декодированный
-локально claim сам по себе не подтверждает личность. `/api/account` — маршрут
-удаления, его нельзя использовать как проверку. `SP_TEST_ACCOUNT_ID` не требуется.
-Для записи требуются также два разных постоянных ID тестовых клиентов
-`SP_TEST_CLIENT_ID` и `SP_TEST_PEER_ID` (16–64 символа `A-Za-z0-9_-`).
-При новой установке сгенерируйте каждый UUID **один раз**. Для ранее
-созданного стенда перенесите его прежние ID из приватной конфигурации,
-не меняйте их при перезапуске или восстановлении очереди. Без них запись
-остановится на `WRITER_IDS`. Для отдельной проверки записи установите `SP_LIVE_WRITE_TESTS_ENABLED=true`.
-`npm run test:live` остаётся чтением. После сборки `node scripts/live.mjs --queries`
-проверяет все запросы, отдельно отмечая отсутствие данных. `npm run test:live:write`
-проверяет заметку, `node scripts/live.mjs --write-tasks` — создание, правку, завершение,
-возврат, расписание, отмену, учёт минуты и удаление задачи. Оба режима требуют
-маркер в Inbox, один проект, пустые заметки, архив и повторы. Допускаются также
-`Optional: getting started tips` и отключённые стандартные счётчики SP.
-При отказе не удаляйте существующие данные. Тест создаёт, правит и удаляет только
-свою заметку, проверяет маркер и повторно читает журнал. При прерывании проверить
-остаток с префиксом SP-LAB- вручную, не удалять по одному префиксу. Файл не
-загружается обычным MCP, локальными тестами или CI.
+In
+[api.ts](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/api.ts),
+the JWT includes userId. GET ops does not accept a target account ID. Decoding the claim
+locally does not prove identity. `/api/account` is a deletion route: never use it for
+verification. `SP_TEST_ACCOUNT_ID` is not required. Writes additionally require distinct,
+persistent test client IDs `SP_TEST_CLIENT_ID` and `SP_TEST_PEER_ID` (16–64 characters from
+`A-Za-z0-9_-`). On a new installation, generate each UUID **once**. For an existing lab use
+its previous IDs from the private configuration. Never rotate them on restart or queue
+recovery. Without them the write test stops at `WRITER_IDS`. For separately authorized write
+tests set `SP_LIVE_WRITE_TESTS_ENABLED=true`. `npm run test:live` still only reads. After
+building, `node scripts/live.mjs --queries` checks all queries and reports missing data
+separately. `npm run test:live:write` exercises a note. `node scripts/live.mjs --write-tasks`
+creates, edits, completes, reopens, schedules and unschedules a task, records a minute and
+deletes the task. Both modes require the marker in Inbox, one project and empty notes,
+archives and recurrence rules. `Optional: getting started tips` and disabled default SP
+counters are also allowed. Do not delete existing data on failure. The note test creates,
+edits and deletes only its own note, checks the marker and rereads the journal. After an
+interruption inspect any remaining SP-LAB- items manually. Never delete by prefix alone. The
+regular MCP server, local tests and CI do not load this file.
 
-Дополнительные циклы `node scripts/live.mjs <режим>` после сборки:
-`--domains` (теги, архив и повтор), `--collections` (проекты, переносы, backlog),
-`--habits`, `--editing` (иерархия, напоминания, коррекции времени и заметки),
-`--flows` (два автора, отложенная отправка и пакеты), `--timer`, `--planner`,
-`--menus` (перестановка собственных проектов и тегов). `--domains` включает пропуск
-будущего экземпляра перед удалением тестовой серии.
-Дополнительно: `--workspace` (доски, секции и данные сессий своего проекта),
-`--archive-tree`, `--calendar`, `--metrics`, `--extras`, `--folders`, `--backlog`.
-К циклам записи, включая `--write` и `--write-tasks`, можно добавить
-`--web <checkout>` для независимой сверки. При расхождении даже успешная
-очистка не засчитывается как успешный сценарий. Общие настройки не меняются;
-перестановка досок допустима лишь при отсутствии чужих досок.
+Additional cycles after building: `node scripts/live.mjs <mode>` with `--domains` (tags,
+archive and recurrence), `--collections` (projects, moves, backlog), `--habits`, `--editing`
+(hierarchy, reminders, time corrections and notes), `--flows` (two writers, deferred delivery
+and batches), `--timer`, `--planner` or `--menus` (reorder only projects and tags owned by the
+test). `--domains` skips a future occurrence before deleting the test series. Also available:
+`--workspace` (boards, sections and the test project’s sessions), `--archive-tree`,
+`--calendar`, `--metrics`, `--extras`, `--folders`, `--backlog`. Add `--web <checkout>` to
+write cycles, including `--write` and `--write-tasks`, for independent verification. If
+results disagree, successful cleanup does not make the scenario pass. Keep shared settings
+intact. Reorder boards only if all boards belong to the test.
 
-Запускать последовательно на выделенном аккаунте. `--web <checkout>` только читает;
-`--web-roundtrip <checkout>` дополнительно проверяет [обратное направление](cloud-browser.md).
+Run sequentially on a dedicated account. `--web <checkout>` only reads;
+`--web-roundtrip <checkout>` additionally verifies [the reverse direction](cloud-browser.md).
 
-## Кандидат 1.0.0-rc.1 `cd684502`
+## Candidate 1.0.0-rc.1 `cd684502`
 
-Исходный аудит seq 2879. После `VALIDATE_2_NETWORK` повтор `--queries`
-дал 48 положительных запросов. `--domains` подтвердил ещё три, аудит
-seq 2904. Два запуска `--write` остановлены до записи при чтении
-маркера. Успешный цикл заметки подтвердил `get_note` (суммарно 52/52).
-В `--collections` подтверждены операции 2908–2930. Затем `--write-tasks`
-остановился с `LIVE_FAILED WRITE` до первого `LIVE_OK`. До проверки
-журнала отсутствие pending само по себе не подтверждает отсутствие записи.
-Отдельный `--audit-cleanup` подтвердил seq 2930 и контрольные сущности:
-после коллекций сервер не принял новых операций. Только после этой сверки
-и проверки пустой очереди выделенного устройства начат новый цикл задач.
-Цикл завершён, также прошли `--editing`, `--planner` и `--backlog`,
-аудит seq 3009. Успешны `--timer`, `--flows`, `--habits` и `--archive-tree`
-(после сетевого отказа первого чтения маркера). `--mcp-completion`
-остановлен на `DOMAIN_sync_status_NETWORK` до первого подтверждения.
-После сбоя `--audit-cleanup` подтвердил ожидаемый seq 3064, очередь
-выделенного устройства пуста. Продолжение начато с `--mcp-completion`.
-Оба цикла `--mcp-completion` завершены, аудит 3091. Меню, рабочая
-область, метрики, дополнительные операции и папки прошли, аудит 3172.
-Проверены `--calendar` и непрерывный `--calendar-edges` (восемь
-экземпляров за три цикла), `CONTROL_AND_SETTINGS_JOURNAL_OK 3252`.
-Первый `--web-roundtrip` RC завершился `SP_WEB_post`: переименование
-не принято, тестовая задача удалена, независимый аудит подтвердил 3254.
-Второй FAIL: HTTP 200, аудит 3256. Третий FAIL: единственный ACK
-с совпавшим opId, `accepted=false`, `CONFLICT_CONCURRENT`, 20 компонентов
-часов Web, аудит 3258. Для первых двух отказов код ACK неизвестен.
-На закреплённом `packages/sync-core/src/vector-clock.ts` синтетическая
-проверка `limitVectorClockSize` и `compareVectorClocks` показала:
-добавление нового автора к 19 положительным компонентам даёт GREATER_THAN,
-к 20 — CONCURRENT, инкремент существующего при 20 — GREATER_THAN.
-Это воспроизведение механизма, а не успешное прохождение E2E-03.
-Сверка журнала: 2876 — 19 авторов, 2877–2879 — 20, 3257–3258 — 20.
-При 20 положительных компонентах новый Web с собственным компонентом
-в часах длины 20 не может сохранить все прежние. Для эксплуатации
-сохраняйте профиль и хранилище клиента. При `CONFLICT_CONCURRENT`
-проверьте журнал и состояние перед новой попыткой. Не копируйте ID
-активного устройства и не сбрасывайте историю. MCP отказывает с `CLOCK`,
-если для его собственной записи понадобилось бы более 20 компонентов.
+Original audit seq 2879. After `VALIDATE_2_NETWORK` a repeat of `--queries` yielded 48
+positive queries. `--domains` confirmed three additional entries, audit seq 2904. Two
+`--write` runs were halted prior to writing upon reading the marker. Successful note cycle
+confirmed `get_note` (total 52/52). In `--collections`, operations 2908–2930 were verified.
+Then `--write-tasks` failed with `LIVE_FAILED WRITE` before reaching the first `LIVE_OK`. An
+empty local queue alone does not rule out a write; verify the journal first. A separate
+`--audit-cleanup` confirmed seq 2930 and control entities: after collections, the server did
+not accept new operations. Only after this verification and confirmation of an empty queue of
+the allocated device was a new task cycle initiated. The cycle is complete; also passed
+`--editing`, `--planner`, and `--backlog`, audit seq 3009. Successful runs: `--timer`,
+`--flows`, `--habits`, and `--archive-tree` (after network failure during first marker read).
+`--mcp-completion` stopped at `DOMAIN_sync_status_NETWORK` before the first confirmation.
+After that failure, `--audit-cleanup` confirmed the expected seq 3064 and the dedicated
+device’s queue was empty. The continuation started with `--mcp-completion`. Both
+`--mcp-completion` cycles are complete, audit 3091. Menus, workspace, metrics, additional
+operations, and folders passed, audit 3172. `--calendar` and continuous `--calendar-edges`
+were verified (eight instances over three cycles), `CONTROL_AND_SETTINGS_JOURNAL_OK 3252`.
+First `--web-roundtrip` RC ended with `SP_WEB_post`: renaming was rejected, test task was
+deleted, independent audit confirmed 3254. Second FAIL: HTTP 200, audit 3256. Third FAIL:
+single ACK with matching opId, `accepted=false`, `CONFLICT_CONCURRENT`, 20 web clock
+components, audit 3258. ACK codes are unknown for the first two failures. On the pinned
+`packages/sync-core/src/vector-clock.ts`, synthetic checks of `limitVectorClockSize` and
+`compareVectorClocks` showed: adding a new writer to 19 positive components results in
+GREATER_THAN, to 20 results in CONCURRENT; incrementing an existing component at 20 results in
+GREATER_THAN. This reproduces the mechanism, not a successful E2E-03 pass. Journal
+verification: 2876 — 19 writers, 2877–2879 — 20, 3257–3258 — 20. When 20 positive components
+exist, a new Web client adding its own component to a clock of length 20 cannot preserve all
+previous entries. For production use, retain the client profile and storage. Upon
+`CONFLICT_CONCURRENT`, verify the journal and state before attempting a new operation. Do not
+copy the ID of the active device and do not clear history. MCP rejects with `CLOCK` if its own
+entry would require more than 20 components.
 
-**E2E-03, возвращающийся Web: PASS.** В отдельной копии стенда
-одноразовая лабораторная фикстура сверила историю
-2876–2879 и отсутствие дальнейших записей того же Web до создания задачи
-3259. В `seedBeforeBoot` перед загрузкой SP восстановлен только ID этого
-завершённого тестового клиента через `pf/main/__client_id_`. Часы и обе
-операции сформировал оригинальный SP. Перед POST стенд проверил автора,
-сохранение всех счётчиков создания и рост собственного счётчика.
-Переименование и 60 000 мс подтверждены через MCP, `LIVE_WEB_ROUNDTRIP_OK`,
-адресное удаление и `CONTROL_AND_SETTINGS_JOURNAL_OK 3262`. Фикстура
-одноразовая: после 3260 проверка отсутствия последующей активности
-уже не пройдёт. Три отказа свежего клиента не переоценены.
+**E2E-03, returning Web client: PASS.** In a separate copy of the lab a one-time fixture
+verified history at 2876–2879 and confirmed that the same Web client made no later writes
+before task creation at seq 3259.
+Before SP started, `seedBeforeBoot` restored only that retired test client’s ID via
+`pf/main/__client_id_`. The official SP client generated the clock and both operations. Before
+POST the harness checked the writer, preservation of all creation counters and the increment
+of the writer’s own counter. MCP confirmed the rename and 60 000 ms. Results:
+`LIVE_WEB_ROUNDTRIP_OK`, targeted cleanup and `CONTROL_AND_SETTINGS_JOURNAL_OK 3262`. This was
+a one-time fixture: after 3260 the check for no subsequent activity can no longer pass. The
+three failures with a new client still stand.

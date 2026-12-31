@@ -1,17 +1,17 @@
-# Обновление alpha.3 → beta.1 → rc.1 → 1.0.0
+# Upgrading alpha.3 → beta.1 → rc.1 → 1.0.0
 
-Для beta→RC применяются те же шаги резервирования. Формат локальной базы
-не меняется. На `427c6512` → `cd684502` пройдены шесть вариантов
-[установленного обновления](upgrade-test.md), включая потерю ответа,
-два аварийных завершения, откат до записи и устаревшую копию.
+[Русский](upgrade.ru.md) · [Documentation](../README.md)
 
-Для RC → 1.0.0 и прямого перехода alpha.3 → 1.0.0 также сохраните
-исходный `SP_CLIENT_ID`, режим, профиль и параметры подключения.
-Остановите клиентов, сохраните исходный tgz и его SHA-256. Зафиксируйте
-состояние очереди и таймера. Остановите все процессы MCP, включая автозапуск.
-Скопируйте **весь** `SP_STATE_DIR` (по умолчанию `~/.local/state/supersync-mcp`)
-в новый приватный каталог, включая файлы SQLite journal/WAL, если есть.
-На Linux при остановленных процессах:
+Follow the same backup steps for beta→RC. The local database format is unchanged. For
+`427c6512` → `cd684502`, six [installed upgrade scenarios](upgrade-test.md) passed, including
+a lost response, two crashes, rollback before writing and a stale backup.
+
+For RC → 1.0.0 or a direct upgrade from alpha.3 → 1.0.0, also preserve the original
+`SP_CLIENT_ID`, mode, profile and connection settings. Stop clients and keep the original tgz
+and its SHA-256. Record the queue and timer state. Stop all MCP processes, including automatic
+restarts. Copy **all of** `SP_STATE_DIR` (default `~/.local/state/supersync-mcp`) to a new
+private directory, including SQLite journal/WAL files if present. On Linux, with processes
+stopped:
 
 ```sh
 umask 077
@@ -19,47 +19,41 @@ backup=$(mktemp -d "$HOME/supersync-backup.XXXXXXXX") || exit 1
 cp -a -- "${SP_STATE_DIR:-$HOME/.local/state/supersync-mcp}/." "$backup/" || exit 1
 ```
 
-Сохраните URL, `SP_CLIENT_ID`, токен, пароль и режим в защищённом хранилище.
-При смене токена привязка очереди может не пройти проверку. Не подменяйте
-устройство, не переносите очередь между аккаунтами. Каталог 0700, файлы 0600.
-Установите tgz в отдельный префикс, проверьте `--version`, `config check`,
-`queue status`, `doctor` и состояние таймера перед разрешением новых записей.
-По умолчанию профиль `full`. Уберите неизвестные CLI-аргументы: теперь они
-вызывают отказ. `SP_TOOL_GROUPS` допустим только в профиле `custom`.
+Keep the URL, `SP_CLIENT_ID`, token, password and mode in a secure store. Changing the token
+can invalidate the queue binding. Do not substitute another device or move queues between
+accounts. Use mode 0700 for the directory and 0600 for files. Install the tgz under a separate
+prefix. Check `--version`, `config check`, `queue status`, `doctor` and the timer state before
+allowing new writes. The default profile is `full`. Remove unknown CLI arguments: they now
+cause startup to fail. `SP_TOOL_GROUPS` is valid only for the `custom` profile.
 
-**Несовместимое изменение каскадов:** семь операций требуют одноразового
-`confirmationId` из `dryRun`. Обновите автоматизацию по [инструкции](../security.md#подтверждение-плана).
-Старый клиент без идентификатора получит `CONFIRMATION_REQUIRED`.
-Параметры вне утверждённого плана требуют нового просмотра.
+**Breaking change for cascades:** seven operations require a one-use `confirmationId` from
+`dryRun`. [Update automation](../security.md#confirming-a-plan) accordingly. An older client
+without that ID receives `CONFIRMATION_REQUIRED`. Arguments outside the approved plan require
+another preview.
 
-Формат SQLite alpha.3 сохранён (`user_version=0`); преобразование строк не
-требуется. При неизвестной версии beta прекращает доступ. Старая alpha.3
-такой проверки не выполняет: не открывайте ею новую базу. В лаборатории
-[проверен откат](upgrade-test.md) до первой записи beta: остановите процессы,
-отложите каталог beta отдельно, восстановите весь каталог из копии alpha
-и проверьте исходные ID очереди и таймера. Откат после записи не аттестован.
-Восстановление старого снимка после записи на сервер может
-вернуть уже принятый запрос в очередь. До сверки ID с журналом не отправляйте
-его повторно. При сомнениях сохраните обе копии и остановите запись.
+The alpha.3 SQLite format is preserved (`user_version=0`); rows need no conversion. Beta
+refuses access on an unknown version. Alpha.3 lacks that check: do not open a new database
+with it. The lab [tested rollback](upgrade-test.md) before the first beta write: stop
+processes, set aside the beta directory, restore the entire directory from the alpha backup
+and verify the original queue and timer IDs. Rollback after writing is unverified. Restoring
+an old snapshot after a server write can requeue an accepted request. Never resend it before
+reconciling its ID with the journal. In doubt, keep both copies and stop writes.
 
-**Не вызывайте `stop_timer` по старой резервной копии.** На beta.1
-воспроизведено состояние, когда локальная сессия снова активна, но её
-время уже записано на сервере. Сохраните оба каталога, сравните сессию
-с актуальной копией и проверьте журнал работ. Если время уже учтено,
-верните актуальный каталог при остановленных процессах. Одной суммы
-за день недостаточно для идентификации конкретной сессии.
+**Do not call `stop_timer` from an old backup.** On beta.1 the lab reproduced a local session
+becoming active again even though the server had already recorded its time. Preserve both
+directories, compare the session with the current copy and check the worklog. If time has
+already been recorded, put back the current directory with processes stopped. A daily total
+alone cannot identify a session.
 
-С `f3eea774` `doctor` и `sync status` сверяют таймер с журналом.
-`timer:observed` означает доказанную остановку с ещё не закрытой очередью:
-сверьте исходный ID через `sync_push`. `timer:detached` (код выхода 3)
-означает, что безопасно начислить время нельзя. `get_active_timer` помечает
-такую сессию `detached:true`, `stop_timer` возвращает `OUTBOX`. После
-ручной сверки `cancel_timer` с destructive снимает локальный таймер без
-начисления. Офлайн-команда `queue status` не проверяет журнал.
+Since `f3eea774`, `doctor` and `sync status` reconcile the timer with the journal.
+`timer:observed` means the stop was verified but the queue entry remains. Reconcile the
+original ID with `sync_push`. `timer:detached` (exit code 3) means it is unsafe to add time.
+`get_active_timer` marks this session `detached:true` and `stop_timer` returns `OUTBOX`. After
+manual verification, `cancel_timer` with destructive permission clears the local timer without
+adding time. The offline `queue status` command does not check the journal.
 
-SP не передаёт ID сессии в дельте времени. Для той же задачи и устройства
-после старта любая положительная дельта считается неоднозначной. Старые
-таймеры без позиции отсоединяются при любой такой записи в доступной истории,
-независимо от часов. При смене корня допустим только непосредственный
-REPAIR с доказанным совпадением состояния и часов. Перед ручным добавлением
-времени той же задаче сначала завершите или отмените таймер.
+SP does not include a session ID in a time delta. Any positive delta for the same task and
+device after the start is ambiguous. For older timers with no journal position, any such entry
+in the available history detaches the timer, regardless of clocks. On a root change only an
+immediately following REPAIR with verified matching state and clocks is accepted. Stop or
+cancel the timer before manually adding time to the same task.

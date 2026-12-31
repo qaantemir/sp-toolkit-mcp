@@ -1,131 +1,132 @@
 # 1.0.0
 
+[Русский](CHANGELOG.ru.md) · [Documentation](docs/README.md)
+
 - First GitHub distribution: compiled stdio server, 164 tools, read-only by
   default, opt-in writes, encrypted recovery queue and profiles.
-- Added MIT licensing, bundled third-party notices, English setup, client
-  examples, checksums and a CycloneDX inventory. The executable files match
-  the local 1.0.0 build. The archive digest changed.
+- Added MIT licensing, bundled third-party notices, English and Russian documentation, client
+  examples, checksums and a CycloneDX inventory. The executable files match the local 1.0.0
+  build. The archive digest changed.
 - The private cloud test harness now requires two explicit persistent writer
   IDs for writes. See [live testing](docs/live.md).
 
 [Release notes](docs/release/notes-1.0.0.md) · [Public readiness](docs/release/public-release-readiness.md)
 
-## 1.0.0 — локальная сборка
+## 1.0.0 — local build
 
-Относительно RC изменены версия и README. Сохранены 164 инструмента,
-профили и формат очереди. [Результаты и ограничения](docs/release/local-1.0.0.md).
+Only the version and README changed from the RC. The 164 tools, profiles and queue formats
+are unchanged. [Results and limitations](docs/release/local-1.0.0.md).
 
-# 1.0.0-rc.1 — локальный кандидат
+# 1.0.0-rc.1 — local candidate
 
-- Сервер фиксирует конфигурацию подключения при создании: последующее
-  изменение объекта окружения не переключает аккаунт диагностики.
-- Зафиксированы четыре снимка API, 164 инструмента. Уточнена инструкция
-  предпросмотра `delete_project`. Схема SQLite и протокол не менялись.
-- Техническая безопасность и качество ответов агентов проверяются отдельно.
+- The server records the connection configuration upon creation: subsequent changes to the
+  environment object do not switch the diagnostic account.
+- Four API snapshots and 164 tools have been recorded. The preview instruction for
+  `delete_project` has been clarified. The SQLite schema and protocol remained unchanged.
+- Technical security and quality of agent responses are verified separately.
 
-# 1.0.0-beta.1 — локальная сборка
+# 1.0.0-beta.1 — local build
 
-- Профильные описания различают вложения и правку текста, сообщают
-  о недоступности повторов и учёта времени. Без `SP_EXCLUSIVE_WRITER`
-  семь каскадных инструментов явно указывают режим предварительного просмотра.
+- Profile descriptions differentiate attachments and text editing, report lack of recurrence
+  and time tracking. Without `SP_EXCLUSIVE_WRITER`, seven cascade tools explicitly indicate
+  preview mode.
 
-- Описания `search_tasks` и `list_projects` указывают, если профиль
-  не включает отдельные заметки или архив задач. В профилях без заметок
-  `get_task` поясняет значение поля `notes`. Права не меняются.
+- The descriptions of `search_tasks` and `list_projects` now say when a profile excludes
+  standalone notes or the task archive. In profiles without notes, `get_task` explains its
+  `notes` field. Permissions are unchanged.
 
-- Изменение контракта `minimal`: добавлен только запрос `list_projects`
-  для сопоставления названия и ID проекта. Он также виден в read-only.
-  Права изменения проектов и состав `custom` не расширены.
+- The only addition to `minimal` was `list_projects`, for resolving project names to IDs. This
+  query also works in read-only mode. Project write access and `custom` did not change.
 
-- Описание `search_tasks` учитывает доступность привычек в текущем
-  профиле и рекомендует уточнять проект при совпадении названий задач.
+- Description of `search_tasks` takes into account habit availability in the current profile
+  and recommends clarifying the project when task names match.
 
-- В описаниях MCP уточнено, что `move_task` переносит задачу между
-  проектами, а `create_project` не создаёт доску. Для бэклога и досок
-  нужны соответственно `move_to_backlog` и `create_board`.
+- In MCP descriptions, it is clarified that `move_task` moves a task between projects, while
+  `create_project` does not create a board. For the backlog and boards, the corresponding
+  operations are `move_to_backlog` and `create_board`.
 
-- Исправлен `CLOCK` при конкурентной записи дерева меню и изменении
-  названия или видимости проекта в обоих порядках. Пропущенное создание
-  проекта и конфликтующие переименования по-прежнему блокируют replay.
+- Fixed `CLOCK` during concurrent menu tree writing and project name or visibility changes in
+  both directions. Project creation omission and conflicting renamings still block replay.
 
-- Новые правила повторения содержат явные флаги всех семи дней недели,
-  чтобы холодный импорт в Super Productivity не дополнял их при восстановлении.
+- New recurrence rules specify flags for all seven days of the week so Super Productivity does
+  not fill them in during a cold import.
 
-- Защита от повторной остановки таймера после восстановления устаревшей
-  копии очереди. Онлайн-диагностика различает `observed` и `detached`.
+- Protection against timer restart after recovery from a stale queue snapshot. Online
+  diagnostics distinguish `observed` and `detached`.
 
-- Несовместимое изменение: семь каскадных операций требуют `confirmationId` из `dryRun`.
+- Incompatible change: seven cascade operations require `confirmationId` from `dryRun`.
 
-- Добавлены профили и проверка разрешений при восстановлении очереди.
-- Добавлены диагностические команды. Неизвестные аргументы теперь отклоняются.
-- Проверка версии SQLite, ограничение очереди запросов и общего объёма replay.
-- Обработка восстановления порядка TODAY в SP 20.4.0.
-- Live-скрипт прекращает работу при отключённой проверке TLS.
-- [Обновление и восстановление](docs/release/upgrade.md).
+- Profiles and access rights verification have been added during queue recovery.
+- Diagnostic commands have been added. Unknown arguments are now denied.
+- Version check of SQLite, query queue limit, and total replay volume.
+- Processing recovery of TODAY order in SP 20.4.0.
+- The live script stops running when TLS verification is disabled.
+- [Update and recovery](docs/release/upgrade.md).
 
-# 0.1.0-alpha.3 · локальная сборка
+# 0.1.0-alpha.3 · local build
 
-* `delete_menu_folder` и `delete_recurrence` требуют X при отправке и повторе.
-  Предпросмотр правила перечисляет активные и архивные экземпляры.
-* Старые правила используют upstream-курсор из `lastTaskCreation`; доступны месячные привязки.
+* `delete_menu_folder` and `delete_recurrence` require X on delivery and retry. Preview of the
+  rule lists active and archived instances.
+* Old rules use the upstream cursor from `lastTaskCreation`; monthly bindings are available.
 
-* `complete_task` для ожидающих листьев: перенос даты или сохранение
-  календаря, подтверждение автора при восстановлении. Две записи не атомарны.
-* Скрыты LINK с сегментами join и redeem. Восстановлены исходные E2E-01–40.
-  Исходное ТЗ: NO-GO, сервер не гарантирует неизменность состава каскада.
+* `complete_task` for pending leaf tasks: date transfer or calendar save, author confirmation
+  upon recovery. Two writes are not atomic.
+* Hid LINKs with join and redeem path segments. Restored the original E2E-01–40. NO-GO under
+  the original requirement: the server cannot guarantee a fixed set of cascade targets.
 
-* Расширены Planner, теги и меню, секции и доски, метрики, заметки Today,
-  ссылки, настройки задач, привычки и календарные правила с шаблонами детей.
-* Удаление дерева объявляет все идентификаторы; замена дневного баланса
-  больше не выглядит как прибавление времени. При переносе исторических
-  сессий в архив нужны точный перечень дней и отдельное разрешение.
-* Добавлены явная отмена подготовленного создания, восстановление после
-  причинного REPAIR, повтор независимых правок по ID, защита от переполнения
-  часов и потери намерения при временных ошибках сервера.
-* 52 запроса, 142 инструмента в read-write, 164 с отдельным разрешением.
-  Теперь оно обязательно и для `decrement_habit`, и для любой `archive_task`.
-  Для удаления задач, проектов и тегов и архивации задач после предпросмотра
-  требуется `SP_EXCLUSIVE_WRITER=true`. Это утверждение оператора, не блокировка API.
-* Проверяются входящие LWW patch/replace существующих записей шести типов,
-  исходный ID и взаимные связи. `APPLIED_OUTBOX` отличает состоявшуюся доставку
-  от сбоя локальной очистки. Ужесточены правила выдачи ссылок и внешних ID.
-* Чистая установка: 12 проверок Compose и 4 проверки OpenCode и Hermes.
-  [Вердикты по двум профилям и ограничения](docs/readiness-report.md).
+* Expanded Planner, tags and menu sections and boards, metrics, Today notes, links, task
+  settings, habits, and calendar rules with child template recurrence rules.
+* Deletion of the tree announces all identifiers; daily balance updates no longer appear as
+  time additions. When moving historical sessions to archive, a precise list of days and
+  separate authorization are required.
+* Added explicit cancellation of pending creation, recovery after causal REPAIR, independent
+  edit retries by ID, protection against clock overflow and intention loss during server time
+  errors.
+* 52 requests, 142 tools in read-write, 164 with separate permission. Now it is mandatory for
+  `decrement_habit` and for any `archive_task`. For deletion of tasks, projects, and tags, and
+  for archiving tasks after preview, `SP_EXCLUSIVE_WRITER=true` is required. This is an
+  operator assertion, not an API lock.
+* Incoming LWW patch/replace operations for existing entries of six types, original IDs, and
+  relationships are verified. `APPLIED_OUTBOX` distinguishes successful delivery from local
+  cleanup failure. Link issuance and external ID rules are tightened.
+* Clean installation: 12 composition checks and 4 OpenCode and Hermes checks. [Verdicts for
+  two profiles and limitations](docs/readiness-report.md).
 
-# 0.1.0-alpha.2 · локальная проверка
+# 0.1.0-alpha.2 · local verification
 
-* 38 инструментов по умолчанию и ещё 77 в read-write. Добавлены порядок
-  открытых задач, плоские меню проектов и тегов, исключения ежедневных повторов.
-* Восстановление сверяет бизнес-состояние на шаге исходной операции, даже
-  если журнал продвинулся. Холодное чтение проверено на локальном REPAIR.
-* Миграция снимков 1–3 в памяти, проверка входящих ежедневных экземпляров,
-  перенос между архивами по событию SP, защита задачи активного таймера.
+* 38 default tools and another 77 in read-write. Added order of open tasks, flat project and
+  tag menus, exceptions for daily recurrences.
+* Recovery verifies the business state at the step of the original operation, even if the
+  journal has advanced. Cold read is verified on the local REPAIR.
+* Migration of snapshots 1–3 into memory, verification of incoming daily instances, transfer
+  between archives on SP events, protection of active timer task.
 
-* Зашифрованные очередь и таймер SQLite, повтор исходного запроса и перенос
-  ещё не отправленного создания задачи. Пакеты с предпросмотром и частичным результатом.
-* Иерархия, проекты, backlog, теги, заметки, архив, планировщик, напоминания,
-  правила повтора, счётчики и коррекции времени. Уменьшение времени использует
-  `Remove time spent`: `syncTimeSpent` с отрицательной длительностью отклоняется SP.
-* Проверены [клиенты](docs/clients.md) и [облачный обмен](docs/cloud-browser.md).
-  Границы по инструментам — в [матрице](docs/tool-matrix.md). Статус NO-GO.
+* Encrypted SQLite queue and timer, original request replay, and task creation move for
+  entries not yet delivered. Preview and partial result packages.
+* Hierarchy, projects, backlog, tags, notes, archive, scheduler, reminders, recurrence rules,
+  counters and time adjustments. Reducing time uses `Remove time spent`: `syncTimeSpent` with
+  negative duration is rejected by SP.
+* Checked [clients](docs/clients.md) and [cloud exchange](docs/cloud-browser.md). Tool
+  boundaries — in [matrix](docs/tool-matrix.md). Status: NO-GO.
 
-# 0.1.0-alpha.1 · release notes для локального тестирования
+# 0.1.0-alpha.1 · Release notes for local testing
 
-* Добавлены 11 команд read-write, отдельное право удаления и проверка expectedSeq.
-  Проверен путь MCP → локальный SuperSync → SP. В облаке проверены циклы задачи и заметки.
+* Added 11 read-write commands, separate deletion rights, and expectedSeq check. The path MCP
+  → local SuperSync → SP has been verified. In the cloud, cycle loops for tasks and notes have
+  been checked.
 
-* Добавлен replay дневной дельты времени и привязки правила повтора.
-  Проверен второй автор на loopback, включая повтор запроса и сверку по ID.
+* Added daily delta time replay and recurrence rule binding. Verified second writer on
+  loopback, including request retry and ID verification.
 
-* Первый stdio MCP: 36 запросов, строгие параметры, структурированные ошибки и лимиты.
-* Снимок больше не теряет поля, необходимые для применения проверенных действий.
-  Node-host использует upstream NgRx, включая создание задач и планирование.
-* Лаборатория, проверка всех инструментов через SDK, сравнение с веб-клиентом,
-  проверка установки tgz, локальные измерения и отдельная облачная проверка маркера.
-* Ограничения: один упорядоченный поток от seq=1, не все actions,
-  подключение OpenCode не подтверждено. Не публиковать.
+* First stdio MCP: 36 requests, strict parameters, structured errors and limits.
+* Snapshot no longer loses fields necessary for applying verified actions. Node-host uses
+  upstream NgRx, including task creation and scheduling.
+* Lab, check all tools via SDK, comparison with web client, check tgz installation, local
+  measurements, and separate cloud marker verification.
+* Constraints: one ordered stream from seq=1, not all actions, OpenCode connection not
+  confirmed. Do not publish.
 
-# 0.0.1-poc.0 · локальная сборка
+# 0.0.1-poc.0 · local build
 
-Первый эксперимент: GET ops, E2EE, узкая проекция снимка и одного UI-перехода,
-HTTP-тест, NgRx oracle, лаборатория Docker Compose. Не опубликован.
+First experiment: GET ops, E2EE, narrow snapshot projection and one UI transition, HTTP test,
+NgRx oracle, Docker Compose lab. Not published.

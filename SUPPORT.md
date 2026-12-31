@@ -1,5 +1,7 @@
 # Support
 
+[Русский](SUPPORT.ru.md) · [Documentation](docs/README.md)
+
 Start with [setup](README.md#quick-start), [client configuration](docs/clients.md),
 [diagnostics](docs/release/diagnostics.md) and the [compatibility matrix](docs/upstream-matrix.md).
 For usage questions use Discussions if enabled. Use Issues for reproducible

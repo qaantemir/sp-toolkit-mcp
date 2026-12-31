@@ -1,201 +1,203 @@
-# Границы доверия
+# Trust boundaries
 
-## Подтверждение плана
+[Русский](security.ru.md) · [Documentation](README.md)
 
-`delete_task`, `batch_delete_tasks`, `archive_task`, `delete_project`,
-`delete_tag`, `delete_menu_folder` и `delete_recurrence` требуют плана.
-Сначала запросите `sync_status`, затем вызовите операцию с `dryRun:true`,
-актуальным `expectedSeq` и полным набором параметров исполнения. Если
-для выяснения состава дерева или дат сессий нужен предварительный просмотр,
-повторите его с окончательными параметрами.
+## Confirming a plan
 
-Исключение: `delete_project` проверяет `sessionDates` уже при `dryRun`.
-Предпросмотр возвращает переданные даты, а не ищет их. Заранее проверьте
-рабочие сессии проекта через `get_work_sessions` (`contextType: PROJECT`),
-учитывая диапазон дат, страницы и уровень хранения. Для активных сессий
-нужен точный список дат (до 100), без сессий поле опускают. Если состав
-не удаётся подтвердить, не удаляйте проект.
+`delete_task`, `batch_delete_tasks`, `archive_task`, `delete_project`, `delete_tag`,
+`delete_menu_folder` and `delete_recurrence` require a plan. Call `sync_status`, then preview
+the operation with `dryRun:true`, current `expectedSeq` and all execution arguments. If you
+needed an exploratory preview to identify children or session dates, preview again with the
+final arguments.
 
-Сверьте `operation`, `affectedIds`, `count`, даты и `expectedSeq`. Покажите
-последствия оператору. Только после явного согласия повторите тот же вызов
-без `dryRun`, добавив `confirmationId`. Срок — 120 секунд. Сервер хранит
-один план на процесс и подключение к аккаунту. Новый просмотр, рестарт,
-смена корня журнала, позиции или параметров требуют повторного подтверждения.
-При `CONFIRMATION_REQUIRED` остановитесь и проверьте состояние заново.
-Для отправки обязательно реальное исключение других авторов и флаг X.
+Exception: `delete_project` validates `sessionDates` even during `dryRun`. The preview echoes
+the supplied dates rather than discovering them. First check the project’s work sessions using
+`get_work_sessions` (`contextType: PROJECT`), accounting for date range, pagination and
+storage tier. Supply the exact list of active session dates (up to 100), or omit the field if
+none exist. Do not delete the project if you cannot verify the set.
 
-Идентификатор не доказывает участие человека: клиент может вызвать оба шага
-сам. Согласие запрашивает доверенный интерфейс клиента. Повтор уже поставленной
-в очередь операции — отдельный путь сверки исходного ID, с проверками
-полномочий и актуальности; токен предпросмотра в очередь не сохраняется.
-План не является серверным CAS.
+Verify `operation`, `affectedIds`, `count`, dates and `expectedSeq`. Show the operator the
+consequences. Only after explicit approval repeat the call without `dryRun`, adding
+`confirmationId` within 120 seconds. The server stores one plan per process and account
+connection. A new preview, restart, change of journal root, position or arguments requires
+fresh approval. On `CONFIRMATION_REQUIRED`, stop and recheck state. Sending requires both
+actual exclusion of other writers and flag X.
 
-Для семи каскадных операций действуют [ADR и условия единственного автора](architecture.md).
-При `CASCADE_CONFLICT` остановить запись и сверить клиентов: это обнаружение
-уже принятой гонки. Публичные LINK исключают `join` и `redeem`, но произвольный
-URL может сам предоставлять доступ. Не хранить секреты в закладках.
+The identifier does not prove human involvement: the client can perform both steps itself. A
+trusted client UI must ask for consent. Retrying an already queued operation follows a
+separate reconciliation path using the original ID, with permission and freshness checks. The
+queue does not store the preview token. A plan is not a server-side CAS.
 
-Клиент доверяет процессу, ОС, менеджеру секретов, локальному оператору и выбранному
-origin. Владелец сервера получает JWT и метаданные запросов, но не пароль E2EE.
-Полный JWT позволяет действовать от имени клиента, в том числе отправлять операции
-и удалять данные. Capture-разрешение ограничивает ввод задач и не заменяет JWT
-для чтения. Отдельной серверной роли read-only здесь не доказано.
+See the [ADR and single-writer requirements](architecture.md) for all seven cascades. On
+`CASCADE_CONFLICT`, stop writes and reconcile all clients. The server has already accepted the
+racing operation. Public LINK results exclude `join` and `redeem`, but an arbitrary URL may
+itself grant access. Never put secrets in bookmarks.
 
-В [runtime](../src/client.ts) GET и в read-write POST `/api/sync/ops`, без redirect, без
-excludeClient, без WebSocket и telemetry. `list_devices` использует GET `/api/sync/devices`.
-В read-write зашифрованные таймер и очередь записываются на диск. Не передавайте
-файл SQLite и резервные копии третьим лицам. Проверка TLS обязательна;
-HTTP только на явно указанном `127.0.0.1` для лаборатории. Не использовать прокси и недоверенный
-base URL. В URL запрещены userinfo, query и fragment. Токен передают без `Bearer `,
-пробелов и управляющих символов. Локальная проверка формата не подтверждает JWT:
-решение принимает сервер. Пустой и состоящий только из пробелов пароль отклоняется;
-остальные пароли передаются в E2EE без обрезки. Сервер всё равно может вести журнал доступа. Не сохранять env, дампы
-и Docker inspect. Секреты и ключи остаются в памяти до завершения процесса.
-Клиент не гарантирует стирание памяти, защиту swap или очистку внешних логов.
+The client trusts its process, OS, secret manager, local operator and chosen origin. The
+server operator sees the JWT and request metadata but not the E2EE password. A full JWT
+permits actions on the client’s behalf, including submitting operations and deleting data.
+Capture access is limited to entering tasks and cannot replace a JWT for reads. No separate
+server-side read-only role has been established here.
 
-CLI печатает только счётчики или разрешённые коды ошибок. Не выводить exceptions,
-HTTP bodies и данные клиента при встраивании. Вредоносный сервер может удерживать
-операции, менять неподписанные метаданные или исчерпать память большим ответом:
-таймаут 30 с на запрос, до 200 страниц, 64 MiB на страницу и 256 MiB
-суммарно за replay не ограничивают память распакованного состояния.
-Бюджет 180 с проверяется между страницами и операциями, не прерывает
-выполняющийся reducer. Одновременно принимается до 64 вызовов MCP вместе
-с активным; при `BUSY` запрос не ставится в очередь. Нет полной валидации
-SP и независимой проверки rollback.
+At [runtime](../src/client.ts) the client uses GET and, in read-write mode, POST
+`/api/sync/ops`, without redirects, excludeClient, WebSocket or telemetry. `list_devices` uses
+GET `/api/sync/devices`. Write mode stores the encrypted timer and queue on disk. Do not share
+the SQLite file or backups. TLS verification is mandatory. Plain HTTP is allowed only on an
+explicit `127.0.0.1` lab address. Do not use proxies or untrusted base URLs. Userinfo, query
+and fragment are forbidden. Pass the token without `Bearer `, spaces or control characters.
+Local format checks do not authenticate the JWT; the server decides. Empty and whitespace-only
+passwords are rejected. Other passwords are passed to E2EE without trimming. The server may
+still log access. Do not save environment dumps, process dumps or Docker inspect output.
+Secrets and keys remain in memory until the process exits. The client cannot guarantee memory
+erasure, swap protection or cleanup of external logs.
 
-MCP-клиент — отдельная граница доверия. Любой, кто имеет доступ к stdio, может
-постранично извлечь всю доступную проекцию. Тексты задач и заметок недоверенные,
-в том числе для ИИ. Используется список разрешённых полей, лимит 100 строк и
-64 KiB на JSON результата до дублирования в text/structuredContent. Приложение
-не открывает ссылки и не выполняет команды из данных. Не предоставлять агенту
-доступ к окружению или `.env.live` через посторонние инструменты.
-В [закладках](../src/attachments.ts) и [заголовках интеграций](../src/integrations.ts)
-отсекаются характерные форматы секретов, включая префиксы токенов GitLab.
-Пути приглашения, восстановления доступа и ссылки с UUID не публикуются.
-Ранее записанная закладка с UUID может участвовать в replay, но не в выдаче и
-командах редактирования. Эвристика не устанавливает публичность произвольного URL.
+## Replay limits
 
-Запись требует `read-write` и ID устройства. Архивация задач, уменьшение счётчика,
-присваивание абсолютного значения, удаление, коррекция времени, пропуск
-повтора и отмена таймера дополнительно требуют `SP_ALLOW_DESTRUCTIVE_OPERATIONS=true`.
-Право определяется по команде, а не только по `DEL`: например, `update_worklog`
-остаётся защищённым `UPD` даже при увеличении времени. После рестарта учитываются
-права нового процесса, включая `sync_push`, `sync_now` и повтор исходной команды.
-Без права нельзя и снять уже наблюдаемую защищённую операцию с очереди.
-В `read-only` подключение не открывает локальную очередь.
-Курсор нельзя переносить между экземплярами connect. Нет серверной проверки
-изоляции по маркеру в обычном режиме: использовать только учётные данные лаборатории.
+The CLI prints only counters or permitted error codes in diagnostics. When embedding it, never
+print exceptions, HTTP bodies or client data. A malicious server can withhold operations,
+change unsigned metadata or exhaust memory with a large response. A 30 s request timeout, 200
+pages, 64 MiB per page and 256 MiB per replay do not cap memory used by expanded state. The
+180 s budget is checked between pages and operations; it cannot interrupt a running reducer.
+Up to 64 MCP calls are accepted at once, including the active call. `BUSY` means the request
+was not queued. The client does not perform full SP validation or independently detect all
+rollbacks.
 
-## Локальная очередь
+The MCP client is a separate trust boundary. Anyone with stdio access can page through the
+entire available projection. Treat task and note text as untrusted, including for AI. Results
+are limited to permitted fields, 100 rows and 64 KiB of JSON before duplication in
+text/structuredContent. The application does not open links or run commands from data. Do not
+grant the agent access to the environment or private live configuration via other tools.
+[Bookmarks](../src/attachments.ts) and [integration titles](../src/integrations.ts) filter
+recognizable secret formats, including GitLab token prefixes. Invitation and recovery paths
+and links with UUIDs are excluded from results. An existing bookmark containing a UUID can be
+replayed but cannot be returned or edited. The heuristic cannot tell whether an arbitrary URL
+is public.
 
-На Linux `SP_STATE_DIR` — абсолютный путь без `..` и символьных ссылок. Владелец
-каталога — эффективный UID процесса, права ровно `0700`. Предки принадлежат ему
-или root; право записи для группы или остальных допустимо только со sticky bit
-(например, `/tmp`). Для `pending.sqlite`, существующих `-journal`, `-wal`, `-shm`
-нужны обычные файлы того же владельца, `0600`, одна жёсткая ссылка. Клиент проверяет
-это при каждом открытии. `CONFIG` или `OUTBOX` — проверить путь, владельца и
-права; клиент не исправляет их автоматически. Проверки не защищают от процессов
-с тем же UID, root или восстановления старой копии БД. Нужен один автор на ID.
+Writes require `read-write` and a device ID. Archiving tasks, decreasing a counter, setting an
+absolute value, deleting, correcting time, skipping an occurrence and canceling a timer also
+require `SP_ALLOW_DESTRUCTIVE_OPERATIONS=true`. Authorization depends on the command, not just
+`DEL`: `update_worklog` remains a protected `UPD` even when increasing time. After a restart
+the new process permissions apply to `sync_push`, `sync_now` and retries of the original
+command. Without permission even an observed protected operation cannot be removed from the
+queue. A `read-only` connection never opens the local queue. A cursor cannot move between
+connect instances. Normal operation has no server-side marker check: use only lab credentials
+for testing.
 
-Адрес API и ID устройства определяют слот, внутри шифртекста проверяется привязка
-к токену. Смена токена или пароля не даёт прочитать старое намерение. Перед
-сменой учётных данных или обновлением формата отпечатка завершите очередь.
-Не обходите `OUTBOX` сменой каталога или удалением БД: операция могла быть принята.
-Перед повторной отправкой проверяются сохранённый запрос, текущий слот, часы и
-результат симуляции. `DUPLICATE_OPERATION` без доказательства в журнале не снимает запись.
-`APPLIED_OUTBOX` означает проверенную квитанцию при неуспешной локальной очистке,
-в том числе если другой процесс уже сменил строку. Сверить ID через
-`get_pending_operations`, сохранить новую запись, не отправлять бизнес-команду заново.
+## Local queue
 
-## Гонка удаления
+On Linux `SP_STATE_DIR` must be an absolute path without `..` or symbolic links. The effective
+process UID must own the directory, with mode exactly `0700`. Ancestors must belong to this
+UID or root. Group or other write access requires the sticky bit (e.g. `/tmp`).
+`pending.sqlite` and any `-journal`, `-wal` or `-shm` files must be regular files with the
+same owner, mode `0600` and one hard link. The client checks this on every open. On `CONFIG`
+or `OUTBOX`, check the path, owner and permissions. The client never fixes them automatically.
+These checks do not protect against a process with the same UID, root or restoration of an old
+database. Use one writer per ID.
 
-Без `SP_EXCLUSIVE_WRITER=true` MCP блокирует первую и повторную отправку
-`delete_task`, `batch_delete_tasks`, `archive_task`, `delete_project`, `delete_tag`, `delete_menu_folder`, `delete_recurrence`
-с `EXCLUSIVE_REQUIRED`. Предпросмотр доступен с разрешением destructive. Оно же
-требуется для сверки уже принятого запроса, которой не нужен новый POST.
-Флаг не отключает клиент SP на других устройствах. Завершите их синхронизацию,
-остановите остальных авторов, перечитайте `seq`, проверьте `dryRun:true` и состав
-операции. Если это невозможно, отложите каскад. [Разбор вариантов SP](research/cascade-race.md).
+The API URL and device ID select the slot. The encrypted content binds it to the token.
+Changing the token or password prevents recovery of the previous intent. Drain the queue
+before changing credentials or the fingerprint format. Never bypass `OUTBOX` by switching
+directories or deleting the database: the operation might have been accepted. Before
+resending, the client checks the stored request, current slot, clocks and simulated result.
+`DUPLICATE_OPERATION` alone cannot clear the entry without evidence in the journal.
+`APPLIED_OUTBOX` means the receipt was verified but local cleanup failed, possibly because
+another process replaced the row. Check the ID via `get_pending_operations`, preserve the new
+entry and do not repeat the business action.
 
-В `archiveAfterPreflight` сервер принял архивацию и запись исторической сессии
-другого контекста в обоих порядках. При сессии первой она перешла в young,
-хотя её не было в предпросмотре; MCP сообщил `CASCADE_CONFLICT`. При обратном
-порядке сессия осталась активной, отправитель получил `UNCONFIRMED`, при рестарте
-чтение остановлено с `CLOCK`. В обоих случаях головная запись второго автора
-сохранена. Список `sessionDays` проверяется локально, в протоколе его нет.
+## Deletion race
 
-В [Compose](../test/races.ts) `membershipAfterPreflight` задерживает только
-передачу запроса удаления после последнего GET. Второе устройство добавляет
-ребёнка с новым ID. Сервер принимает **обе** зашифрованные операции в порядке
-CRT, DEL как для листа, так и для дерева. Это не гонка за уже известный ID:
-сервер [сравнивает объявленные цели](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/conflict.ts#L217-L291).
-`lastKnownServerSeq` [отсекает старый корень, но не обычную конкурирующую дельту](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.service.ts#L274-L307).
-Строгая проверка `repairBaseServerSeq` относится только к замене состояния `REPAIR`.
+Without `SP_EXCLUSIVE_WRITER=true`, MCP rejects both initial submission and retry of
+`delete_task`, `batch_delete_tasks`, `archive_task`, `delete_project`, `delete_tag`,
+`delete_menu_folder` and `delete_recurrence` with `EXCLUSIVE_REQUIRED`. Destructive access
+allows a preview and is also required to verify an already accepted request without another
+POST. The flag does not disable SP on other devices. Finish syncing them, stop the other
+writers, refresh `seq`, run `dryRun:true` and check the scope. If that is impossible, defer
+the cascade. See the [SP alternatives](research/cascade-race.md).
 
-[Массовый reducer](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/task-shared-meta-reducers/task-shared-crud.reducer.ts#L484-L560)
-добавляет к переданным ID текущих детей. В эксперименте новый ребёнок исчез из
-результата этого reducer. [Одиночное удаление](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task.reducer.util.ts#L347-L377)
-также ищет по `parentId`. Здесь стенд бросает `REDUCER` на `devError`, а
-[production SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/util/dev-error.ts#L12-L24)
-записывает диагностику и продолжает. `parentIdsKeepingSubTasks` управляет переносом
-времени, не ограничивает множество удаляемых задач.
+In `archiveAfterPreflight`, the server accepted archival and a write to a historical session
+in a different context in both orders. When the session came first it moved to young despite
+being absent from the preview. MCP reported `CASCADE_CONFLICT`. In the opposite order the
+session stayed active, the sender received `UNCONFIRMED`, and the next read after restart
+stopped with `CLOCK`. Both cases retained the second writer’s queue head. `sessionDays` is
+checked locally and is not part of the protocol.
 
-Если изменение уже видно в последнем GET, MCP останавливается **до POST** с
-`CONFLICT`. Когда в журнале уже есть удаление задачи с конкурирующими изменениями
-данных, `CASCADE_CONFLICT` означает возможный выход за пределы подтверждённого
-состава. MCP не публикует такую проекцию и сохраняет незавершённую запись даже
-после перезапуска. В `error.serverSeq` указана позиция каскада, а не подтверждённый
-курсор. `error.operationId` возвращается только при совпадении автора, ID,
-метаданных, часов и шифртекста с локальной очередью. При блокировке replay эту
-диагностику дают и `get_pending_operations` / `get_sync_conflicts`. Это обнаружение
-риска, а не откат принятой операции.
-Остановить запись, сохранить зашифрованную очередь и независимые резервные копии
-до синхронизации, сверить историю и состав дерева с автором изменений. Не повторять
-удаление, не сбрасывать журнал. Для конкурирующих клиентов вместо удаления
-завершать задачу, удалять после синхронизации и остановки остальных авторов.
-Гарантии атомарного удаления по `expectedSeq` у обычного POST нет.
+In [Compose](../test/races.ts) `membershipAfterPreflight` delays only the delivery of the
+deletion request until after the last GET. The second device adds a child with a new ID. The
+server accepts **both** encrypted operations in CRT, DEL order, both for the leaf and for the
+tree. This is not a race for an already-known ID: the server [compares declared
+targets](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/conflict.ts#L217-L291).
+`lastKnownServerSeq` [prunes the old root but does not prune a regular concurrent
+delta](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/sync.service.ts#L274-L307).
+Strict verification `repairBaseServerSeq` applies only to state replacement during `REPAIR`.
 
-## Смена корня при незавершённой записи
+[The bulk
+reducer](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/task-shared-meta-reducers/task-shared-crud.reducer.ts#L484-L560)
+appends the IDs of current children to the passed IDs. In the experiment, a new child
+disappeared from the result of this reducer. [Single
+deletion](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task.reducer.util.ts#L347-L377)
+also searches by `parentId`. Here, the test harness throws `REDUCER` on `devError`, while
+[production
+SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/util/dev-error.ts#L12-L24)
+records diagnostics and continues. `parentIdsKeepingSubTasks` governs time transfer, without
+restricting the set of deleted tasks.
 
-Для [каузального REPAIR](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-download.service.ts#L223-L267)
-нужен `repairBaseServerSeq = serverSeq − 1`. При инкрементальном получении такого
-снимка клиент перечитывает журнал с нуля для сверки снимка и агрегированных часов.
-Старый запрос автоматически на новый корень не отправляется.
+If the last GET already shows a change, MCP stops **before POST** with `CONFLICT`. When the
+journal already contains a task deletion concurrent with data changes, `CASCADE_CONFLICT`
+indicates that the cascade might have exceeded its approved scope. MCP withholds this
+projection and retains the pending entry across restarts. `error.serverSeq` is the cascade
+position, not the confirmed cursor. `error.operationId` appears only if writer, ID, metadata,
+clock and ciphertext match the local queue. If replay is blocked, `get_pending_operations` and
+`get_sync_conflicts` provide the same diagnostic. This detects a risk; it does not roll back
+an accepted operation. Stop writes, preserve the encrypted queue and independent pre-sync
+backups, then reconcile the history and tree with the other writer. Do not retry deletion or
+reset the journal. With concurrent clients, complete the task instead and delay deletion until
+all clients have synchronized and other writers have stopped. An ordinary POST does not
+guarantee atomic deletion based on `expectedSeq`.
 
-- Если отправка могла состояться, вызовите `sync_push` с исходным `operationId`.
-  Для базы `N` проверяются результат в снимке и покрытие часов. Дополнительный GET
-  с `sinceSeq=N&limit=2` должен вернуть именно исходную операцию на `N+1`
-  (ID, автор, метаданные, часы, шифртекст) и тот же `REPAIR` на `N+2`.
-  Только тогда очередь снимается, а у `stop_timer` вместе с ней закрывается сессия.
-  `APPLIED_REFRESH` — перечитать состояние, **не повторять действие**.
-- Для заведомо не отправленного `prepare_task` разрешён явный `rebase_prepared_task`
-  с актуальным `expectedSeq`. После смены корня нужен `REPAIR` на `N+1`, совместимые часы,
-  отсутствие отсоединённого таймера и совпадение отпечатка после симуляции. ID операции, ID задачи
-  и шифртекст сохраняются. Отправка — отдельным `sync_push`.
-- При отсутствии префикса, другой базе, несовпадении проверок, `SYNC_IMPORT`
-  или `BACKUP_IMPORT` автоматического подтверждения нет. Сохраните очередь и
-  сверьте журнал с независимым SP. Совпадения итоговых значений или счётчика
-  недостаточно. Отпечаток охватывает проверяемые бизнес-срезы, не весь экспорт SP.
+## Replacing the journal root with a pending write
 
-## Старые дельты
+A [causal
+REPAIR](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/super-sync-server/src/sync/services/operation-download.service.ts#L223-L267)
+requires `repairBaseServerSeq = serverSeq − 1`. If such a snapshot arrives during an
+incremental read, the client rereads the journal from scratch to check the snapshot and
+aggregate clocks. It never automatically sends an old request against the new root.
 
-Помимо неизменяемых при миграции действий поддержано узкое преобразование
-[v1 `GLOBAL_CONFIG/misc` → `tasks` или `misc` + `tasks`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/shared-schema/src/migrations/misc-to-tasks-settings-migration-v1-to-v2.ts#L45-L114).
-Только `[Global Config] Update Global Config Section` (`UPD`), с `sectionKey: "misc"`
-и `sectionCfg` непосредственно или в `actionPayload` с пустым `entityChanges`.
-Обязательны исходный `globalConfig.misc` и хотя бы одно из семи переносимых полей.
-Вместе с ними допускаются `isMinimizeToTray`, `isConfirmBeforeExit`,
-`isConfirmBeforeExitWithoutFinishDay`, `isDisableAnimations`, `startOfNextDay`,
-`startOfNextDayTime`. Обе части применяются в памяти как одна запись с исходными
-ID, seq и часами. Неизвестные поля, голый набор настроек без ключа секции,
-другие трансформации и `deleteProject` до v4 блокируют чтение. Эти настройки
-не предоставляют доступа к параметрам подключения или правам MCP.
+- If submission may have occurred, call `sync_push` with the original `operationId`. For a
+  base at `N`, the client checks the snapshot result and clock coverage. An additional GET
+  with `sinceSeq=N&limit=2` must return precisely the original operation at `N+1` (ID, writer,
+  metadata, clock and ciphertext) and the same `REPAIR` at `N+2`. Only then is the queue
+  cleared and, for `stop_timer`, the session closed with it. On `APPLIED_REFRESH`, reread
+  state; **do not repeat the action**.
+- For a `prepare_task` that was definitely never sent, explicitly call `rebase_prepared_task`
+  with the current `expectedSeq`. After a root change this requires `REPAIR` at `N+1`,
+  compatible clocks, no detached timer and a matching post-simulation fingerprint. Operation
+  ID, task ID and ciphertext are preserved. Submit separately via `sync_push`.
+- A missing prefix, a different base, a failed check, `SYNC_IMPORT` or `BACKUP_IMPORT`
+  prevents automatic confirmation. Preserve the queue and reconcile the journal against an
+  independent SP client. Matching end values or a matching counter alone are insufficient. The
+  fingerprint covers the verified business slices, not the entire SP export.
 
-Проверки: [HTTP и миграции](../test/client.test.ts), [SQLite](../test/outbox.test.ts),
-[права после рестарта и сценарий 43](../test/recovery.test.ts). Последний использует
-синтетический HTTP-журнал на loopback и реальное шифрование; сам по себе он
-не подтверждает поведение оригинального SP или облака.
+## Legacy deltas
 
-Лабораторный producer и Playwright не попадают в npm. Только синтетика, случайные
-имена пользователей, выделенный loopback-порт, без подключения к пользовательской
-БД. TEST_MODE нельзя публиковать. В CI обычный тест не требует секретов.
+In addition to actions that migration leaves unchanged, one narrow transformation [v1
+`GLOBAL_CONFIG/misc` → `tasks` or `misc` +
+`tasks`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/shared-schema/src/migrations/misc-to-tasks-settings-migration-v1-to-v2.ts#L45-L114)
+is supported. Only the `[Global Config] Update Global Config Section` (`UPD`) action with
+`sectionKey: "misc"` and `sectionCfg` directly or in `actionPayload` with an empty
+`entityChanges` is allowed. The original `globalConfig.misc` must be present, and at least one
+of the seven transferable fields is required. In addition, the following fields are permitted:
+`isMinimizeToTray`, `isConfirmBeforeExit`, `isConfirmBeforeExitWithoutFinishDay`,
+`isDisableAnimations`, `startOfNextDay`, `startOfNextDayTime`. Both parts are applied in
+memory as a single entry with original IDs, seq numbers, and timestamps. Unknown fields, raw
+sets of settings without a section key, other transformations, and `deleteProject` prior to v4
+block reading. These settings do not provide access to connection parameters or MCP
+permissions.
+
+Tests: [HTTP and migrations](../test/client.test.ts), [SQLite](../test/outbox.test.ts),
+[permissions after restart and scenario 43](../test/recovery.test.ts). The last uses a
+synthetic HTTP journal on loopback with real encryption. It does not by itself verify the
+official SP client or the cloud service.
+
+The lab producer and Playwright are excluded from the npm package. Use only synthetic data,
+random usernames and a dedicated loopback port without connecting to a user database. Never
+expose TEST_MODE publicly. Ordinary CI tests require no secrets.

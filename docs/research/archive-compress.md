@@ -1,78 +1,80 @@
-# Входящий `[Archive] Compress Archive` · SP 20.4.0, схема 4
+# Incoming `[Archive] Compress Archive` · SP 20.4.0, schema 4
 
-## Проверка SP Web → локальный SuperSync → MCP
+[Русский](archive-compress.ru.md) · [Documentation](../README.md)
 
-**Один локальный прогон прошёл.** После `LWW_COLD_MATCH 45` оригинальный Web
-отправил сжатие на seq 46. Заметка исчезла, задача и её время сохранились:
+## Check SP Web → Local SuperSync → MCP
+
+**One local run completed.** After `LWW_COLD_MATCH 45` the original Web sent a compression at
+seq 46. The note disappeared, but the task and its time were preserved:
 `ARCHIVE_COMPRESS_DB_MATCH 46`, `ARCHIVE_COMPRESS_QUERY_MATCH 46`,
 `ARCHIVE_COMPRESS_COLD_MATCH 46`, `MATCH_COLD_STDIO 46`, `LWW_WEB_OK`.
 
-На [стенде с оригинальным Web](../testing.md#сравнение-с-официальным-клиентом)
-и с готовым `dist`:
+On [the test harness with the original Web](../testing.md#comparison-with-the-official-client)
+and with ready `dist`:
 
 ```sh
 NODE_TLS_REJECT_UNAUTHORIZED=1 node scripts/browser.mjs "$sp" --lww
 ```
 
-Только в `--lww` [архивная задача](../../test/roundtrip.mjs#L378-L419) завершена
-366 дней назад и содержит непустое `notes`. Обычный `Flush Young to Old`
-переносит её в `archiveOld` вместе с заметкой. Сам перенос не доказывает сжатие.
+Only in `--lww` [archived task](../../test/roundtrip.mjs#L378-L419) completed 366 days ago and
+contains non-empty `notes`. A regular `Flush Young to Old` moves it to `archiveOld` together
+with the note. The move itself does not prove compression.
 
-После `LWW_COLD_MATCH` [отдельный шаг](../../test/roundtrip.mjs#L513-L576)
-проверяет принадлежность задачи и проекта запуску, отсутствие других архивных
-задач и сессий, обе метки flush и актуальность `seq`. [Сверка с Web](../../scripts/cloud-browser.mjs#L362-L403)
-читает `current.data` из `SUP_OPS.archive_young` и `SUP_OPS.archive_old`.
-Затем тест вызывает оригинальный action creator и передаёт действие в NgRx
-Web. Операцию формирует, шифрует и отправляет сам SP.
+After `LWW_COLD_MATCH` [separate step](../../test/roundtrip.mjs#L513-L576) checks the task and
+project assignment to the launch, absence of other archived tasks and sessions, presence of
+both flush labels and validity of `seq`. [Verification with
+Web](../../scripts/cloud-browser.mjs#L362-L403) reads `current.data` from
+`SUP_OPS.archive_young` and `SUP_OPS.archive_old`. Then the test invokes the original action
+creator and passes the action to NgRx Web. The operation is formed, encrypted, and sent by SP
+itself.
 
-- В журнале ожидается ровно одна новая операция `ALL/BATCH` без `entityId` и
-  `entityIds`. После расшифровки должны совпасть обе метки времени в
-  `actionPayload` и пустой `entityChanges`. ID проверяется при replay.
-- Единственное ожидаемое изменение состояния MCP — исчезновение `notes` у
-  архивной задачи. Сравнение с IndexedDB идёт по JSON: в SP поле может иметь
-  значение `undefined`. ID, проект, `doneOn`, 60 000 мс, дневная запись и
-  метки `lastTimeTrackingFlush` должны сохраниться.
-- До и после сжатия stdio проверяет `list_archived_tasks`, `get_archived_task`
-  и `get_worklog`. Холодный `pull()` сверяет `seq`, множество ID операций,
-  часы и оба архива. После `sync_pull` с `rebuild:true` stdio повторяет запросы.
-  Новый процесс после закрытия браузера отдельно проверяет `seq`.
+- In the journal, exactly one new operation `ALL/BATCH` without `entityId` and `entityIds` is
+  expected. After decryption, both timestamps in `actionPayload` must match and the
+  `entityChanges` must be empty. The ID is verified during replay.
+- The only expected change in MCP state is the disappearance of `notes` from an archived task.
+  The comparison with IndexedDB is done by JSON: in SP, the field may have a value of
+  `undefined`. ID, project, `doneOn`, 60 000 ms, daily log entry, and labels
+  `lastTimeTrackingFlush` must be preserved.
+- Before and after compression, stdio checks `list_archived_tasks`, `get_archived_task`, and
+  `get_worklog`. A cold `pull()` verifies `seq`, the set of operation IDs, clock time, and
+  both archives. After `sync_pull` with `rebuild:true`, stdio reissues the requests. A new
+  process, after browser closure, independently checks `seq`.
 
-## Дерево в отдельной лаборатории
+## Tree in a separate lab
 
-`npm run test:e2e -- "$sp" --archive-compress-tree`:
-на seq 10 в архиве родитель и два ребёнка (60 000 и 120 000 мс).
-После операции Web на seq 11 остался один лист, дневной worklog до и после —
-180 000 мс. Сверены IndexedDB, оба среза холодного replay и новый stdio.
-Это отдельный опыт без сессий; перенос старого листа проверяется в `--lww`.
+`npm run test:e2e -- "$sp" --archive-compress-tree`: on seq 10 in the archive, the parent and
+two children (60 000 and 120 000 ms) are present. After the Web operation on seq 11, only one
+leaf task remains; the daily worklog before and after — 180 000 ms. IndexedDB, both cold
+replay slices, and the new stdio have been verified. This is a standalone experience without
+sessions; the move of the old leaf task is checked in `--lww`.
 
-## Контракт и границы
+## Contract and boundaries
 
-В ревизии `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8` [диалог][dialog]
-задаёт `oneYearAgoTimestamp = timestamp − 365 × 86 400 000`. В [действии][action]
-нет списка задач. [Захват][capture] сохраняет порог отправителя. Локальный
-[эффект][effect] и [удалённый replay][replay] вызывают один [обработчик][handler].
-Он применяет переданный порог независимо от часов получателя. Архивы хранятся
-вне NgRx: [сервис][service] под блокировкой `TASK_ARCHIVE` сохраняет их
-[одной транзакцией IndexedDB][store]. Эта блокировка локальна для клиента.
+In revision `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8` [dialog][dialog] sets
+`oneYearAgoTimestamp = timestamp − 365 × 86 400 000`. In [action][action] there is no list of
+tasks. [Snapshot][capture] preserves the sender threshold. The local [effect][effect] and
+remote [replay][replay] trigger one [handler][handler]. It applies the passed threshold
+independently of the receiver's clock. Archives are stored outside NgRx: [service][service]
+under lock `TASK_ARCHIVE` saves them in a single IndexedDB [transaction][store]. This lock is
+local to the client.
 
-Для `(doneOn || 0) < oneYearAgoTimestamp` SP очищает непустые заметки и часть
-issue-полей корней. В корректном дереве отдельные записи детей удаляются
-**независимо от возраста**. [Вложенные копии][flatten] `subTasks` могут
-сохраниться, но [восстановление в SP][restore] читает детей по `subTaskIds`.
-Время детей повторно не добавляется. Бывший родитель становится листом,
-и [Worklog](worklog-totals.md) начинает учитывать всю его дневную сумму.
-[MCP](../../src/archive.ts#L276-L355) проверяет оба среза, связи и покрытие
-дневных сумм детей. При отсутствии среза replay останавливается; SP может
-подставить пустой архив. Для запуска сжатия используйте диалог SP.
+For `(doneOn || 0) < oneYearAgoTimestamp` SP clears non-empty notes and part of root issue
+fields. In a correct tree, individual child entries are deleted.
+**regardless of age**. [Nested copies][flatten] `subTasks` may be preserved, but [recovery in
+SP][restore] reads children by `subTaskIds`. Child time entries are not re-added. The former
+parent becomes a leaf task, and [Worklog](worklog-totals.md) starts accounting for its full
+daily sum. [MCP](../../src/archive.ts#L276-L355) verifies both state slices, relationships,
+and daily sum coverage of children. If a state slice is missing, replay stops; SP may
+substitute an empty archive. To initiate compression, use the SP dialog.
 
-`--archive-issue` создаёт в новом профиле Web исторический лист до первого
-зашифрованного снимка. На seq 2 оригинальный Web очистил заметку, ссылку
-на провайдера и пять служебных полей, сохранил issueId, issueType и время.
-IndexedDB совпала с холодным и инкрементальным replay. Создание через обычный
-`moveToArchive` не расширяли: отсутствующий активный провайдер даёт REFERENCE,
-расширенный payload архивирования — UNSUPPORTED. Равенство порогу, повтор и отказ на повреждённом дереве —
-[модульные сценарии](../../test/archive.test.ts#L471-L562). Одновременные
-правки и получение сжатия вторым Web здесь не проверяются.
+`--archive-issue` creates in a new Web profile an historical leaf task up to the first
+encrypted snapshot. On seq 2, the original Web cleared the note, provider reference, and five
+auxiliary fields, preserving issueId, issueType, and timestamp. IndexedDB matches the cold and
+incremental replay. Creation via standard `moveToArchive` was not extended: the missing active
+provider results in REFERENCE, and an extended archive payload results in UNSUPPORTED.
+Threshold equality, recurrence, and rejection on a corrupted tree — [module
+scenarios](../../test/archive.test.ts#L471-L562). Concurrent edits and snapshot acquisition by
+a second Web are not verified here.
 
 [dialog]: https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/dialog-archive-compression/dialog-archive-compression.component.ts#L96-L108
 [action]: https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/store/archive.actions.ts#L41-L60

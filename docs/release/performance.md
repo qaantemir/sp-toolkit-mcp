@@ -1,45 +1,47 @@
-# Производительность · Linux, Node 26.13.0
+# Performance · Linux, Node 26.13.0
 
-## Установленный RC `cd684502` против alpha.3
+[Русский](performance.ru.md) · [Documentation](../README.md)
 
-Медианы трёх парных прогонов по методике ниже. В каждой ячейке
-alpha.3 / RC. Все отношения ниже порога 120%, максимум ≈104%.
+## Installed RC `cd684502` versus alpha.3
 
-|Задач|cold, мс|first, мс|warm, мс|RSS, MiB|
+Medians of three paired runs according to the method below. In each cell alpha.3 / RC. All
+relationships below the 120% threshold, maximum ≈104%.
+
+|Task|cold, ms|first, ms|warm, ms|RSS, MiB|
 |---|---:|---:|---:|---:|
 |100|326,244 / 325,347|275,330 / 259,916|5,601 / 5,748|212,242 / 212,637|
 |1 000|307,496 / 319,635|287,360 / 287,945|6,555 / 6,546|217,496 / 218,938|
 |10 000|316,618 / 312,631|442,405 / 417,882|12,936 / 12,252|276,414 / 275,781|
 
-## Предварительная beta.1
+## Pre-beta.1
 
-Медиана трёх последовательных запусков `NODE_TLS_REJECT_UNAUTHORIZED=1 npm run test:bench`
-на локальном SuperSync. [Стенд](../../test/performance.test.ts) измеряет
-`connect`/pull и локальный запрос внутри Vitest, а не полный обмен по stdio.
+Median of three consecutive runs of `NODE_TLS_REJECT_UNAUTHORIZED=1 npm run test:bench` on
+local SuperSync. [Test harness](../../test/performance.test.ts) measures `connect`/pull and
+local queries within Vitest, not the full stdio exchange.
 
-|Задач|Первое чтение, мс|Дельта, мс|Rebuild, мс|Запрос, мс|RSS, MiB|
+|Task|First read, ms|Delta, ms|Rebuild, ms|Request, ms|RSS, MiB|
 |---|---:|---:|---:|---:|---:|
 |100|15,95|9,04|7,58|0,034|240,23|
 |1 000|30,05|15,70|21,74|0,133|322,37|
 |10 000|156,96|77,02|161,77|0,459|467,82|
 
-Предварительный порог повторного расследования: медиана любого показателя
-выше 120% [базы alpha.3](../readiness-report.md) для того же размера.
-Запас 20% покрывает часть межпроцессного разброса; это инженерный порог,
-а не SLA. Время в пределах порога, **RSS превышает** его на 1 000 и 10 000.
-Для 10 000 измерено 344,45–472,16 MiB при пороге 416,64 MiB.
-RSS включает раннер и предыдущие размеры. Нельзя приписывать разницу
-утечке или считать её объяснённой без парного запуска изолированных процессов.
+Investigate again if the median of any metric exceeds 120% of the [alpha.3
+baseline](../readiness-report.md) for the same size. This provisional 20% margin covers some
+variation between processes. It is an engineering threshold, not an SLA. Time is within the
+limit. **RSS exceeds it** at 1 000 and 10 000. At 10 000 the range was 344.45–472.16 MiB
+against a threshold of 416.64 MiB. RSS includes the runner and previous sizes. Paired runs in
+isolated processes are needed before attributing the difference to a leak or considering it
+explained.
 
-## Парное сравнение установленных пакетов
+## Package Version Comparison
 
-`SP_BENCH_ENTRIES=/absolute/alpha/dist/server.js:/absolute/beta/dist/server.js`
-для `npm run test:bench`. Новые процессы для каждого размера, один журнал для
-обеих версий, порядок версий чередовался. Медианы трёх запусков; beta c4467c80.
-Старт — до завершения MCP initialize, затем `list_tasks(limit=1)` дважды.
-RSS измерен у дочернего процесса по `/proc/PID/status` после второго вызова.
+`SP_BENCH_ENTRIES=/absolute/alpha/dist/server.js:/absolute/beta/dist/server.js` for
+`npm run test:bench`. A new process for each size, one journal for both versions, version
+order alternated. Medians of three runs; beta c4467c80. Start — until completion of MCP
+initialize, then `list_tasks(limit=1)` twice. RSS measured in the child process from
+`/proc/PID/status` after the second call.
 
-|Задач|Версия|Старт, мс|Первый вызов, мс|Повтор, мс|RSS, MiB|
+|Task|Version|Start, ms|First call, ms|Recur, ms|RSS, MiB|
 |---|---|---:|---:|---:|---:|
 |100|alpha|334,76|283,75|5,46|212,71|
 |100|beta|328,01|266,14|5,94|211,98|
@@ -48,7 +50,6 @@ RSS измерен у дочернего процесса по `/proc/PID/status
 |10000|alpha|323,82|457,83|13,66|274,67|
 |10000|beta|332,57|443,91|14,86|274,59|
 
-Превышение RSS Vitest не воспроизводится в установленных процессах MCP.
-Все парные измерения укладываются в порог 120% от alpha. Для контроля
-runtime использовать только раздельные процессы. Остаётся измерить
-восстановление очереди, размер SQLite и динамику ресурсов. G4 не закрыт.
+RSS Vitest overrun is not reproduced in MCP installed processes. All paired measurements stay
+within the 120% alpha threshold. Use only separate processes for runtime control. Queue
+recovery, SQLite size, and resource dynamics remain to be measured. G4 is not closed.

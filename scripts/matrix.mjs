@@ -8,7 +8,7 @@ const names = Object.keys({...examples,...writeExamples,...extendedExamples});
 assert.deepEqual(registry.map(m => m[1]).sort(),names.toSorted(),'Run npm run docs first');
 
 // Freeze the audited cohort. New names require their own execution evidence.
-const paths = new Map([...readFileSync('docs/research/tool-evidence.md','utf8')
+const paths = new Map([...readFileSync('docs/research/tool-evidence.ru.md','utf8')
   .matchAll(/^\|`(\w+)`\|(.+)$/gm)].map(([,name,row]) => [name,row.split('|')]));
 assert.equal(paths.size,162);
 for (const name of ['get_server_status','list_restore_points']) paths.set(name,[]);
@@ -34,9 +34,14 @@ function proof(name, ref) {
 }
 const status = ok => ok ? 'PASS' : 'BLOCKED';
 const na = 'NOT APPLICABLE';
-const columns = ['Инструмент','Режим','Реализация','Схема','Документация','Пример','Unit +','Unit −',
+for (const ru of [false, true]) {
+const suffix = ru ? '.ru.md' : '.md';
+const columns = ru ? ['Инструмент','Режим','Реализация','Схема','Документация','Пример','Unit +','Unit −',
   'Права','Destructive','stdio','SDK','Compose','SP Web локально','Live Read','Live Write',
-  'Очистка live','SP в облаке','OpenCode вызов','Hermes вызов','npm pack','Категория','Целостность','Холодный replay','Ограничения','Итог','Профиль live','Проверки + / −','Локальный профиль'];
+  'Очистка live','SP в облаке','OpenCode вызов','Hermes вызов','npm pack','Категория','Целостность','Холодный replay','Ограничения','Итог','Профиль live','Проверки + / −','Локальный профиль']
+  : ['Tool','Mode','Implementation','Schema','Documentation','Example','Unit +','Unit −',
+    'Permissions','Destructive','stdio','SDK','Compose','Local SP Web','Live Read','Live Write',
+    'Live cleanup','Cloud SP','OpenCode call','Hermes call','npm pack','Category','Integrity','Cold replay','Limits','Status','Live profile','Tests + / −','Local profile'];
 const rows = registry.map(([,name,mode]) => {
   const read = mode === 'read-only';
   const protectedTool = mode.includes('SP_ALLOW');
@@ -55,7 +60,7 @@ const rows = registry.map(([,name,mode]) => {
   assert.ok(checks.every(Boolean),name);
   const restricted = exclusive.has(name) || shared.has(name) || web==='NOT RUN';
   const cells = [
-    `[\`${name}\`](tools-reference.md#${name})`,
+    `[\`${name}\`](tools-reference${suffix}#${name})`,
     read?'RO':exclusive.has(name)?'RW + D + X':protectedTool?'RW + D':'RW',
     'PASS','PASS','PASS','PASS',...checks.map(status),'PASS',protectedTool?'PASS':na,
     'PASS','PASS','PASS',web,
@@ -63,30 +68,34 @@ const rows = registry.map(([,name,mode]) => {
     internal || serverOnly.has(name)?na:read && !compared?'NOT RUN':status(compared),
     client,client,'PASS',
   ];
-  const category = internal?'Локальные':serverOnly.has(name)?'Сервер':name.match(/(?:^|_)(recurrence|occurrence|habit|project|tag|note|task|timer|worklog|metric|section|board|planner|archive|menu|sync|attachment)s?(?:_|$)/)?.[1] ?? 'Состояние';
-  const limit = exclusive.has(name)?'[Один автор](architecture.md)':internal?'Локальная БД':
-    ['reorder_boards','update_task_settings'].includes(name)?'Общие данные':
-    '[Границы](features.md)';
+  const category = internal ? (ru ? 'Локальные' : 'Local') : serverOnly.has(name) ? (ru ? 'Сервер' : 'Server')
+    : name.match(/(?:^|_)(recurrence|occurrence|habit|project|tag|note|task|timer|worklog|metric|section|board|planner|archive|menu|sync|attachment)s?(?:_|$)/)?.[1] ?? (ru ? 'Состояние' : 'State');
+  const limit = exclusive.has(name) ? `[${ru ? 'Один автор' : 'Single writer'}](architecture${suffix})`
+    : internal ? (ru ? 'Локальная БД' : 'Local DB')
+    : shared.has(name) ? (ru ? 'Общие данные' : 'Shared data')
+    : `[${ru ? 'Границы' : 'Limits'}](features${suffix})`;
   cells.push(category,'PASS',internal||serverOnly.has(name)?na:'PASS',limit);
   cells.push(restricted?'RESTRICTED':'SUPPORTED',profile,checks.join(' / '),
-    roundtrip.has(name)?'[roundtrip](../test/roundtrip.mjs)':evidence[2]);
+    roundtrip.has(name)?'[roundtrip](../test/roundtrip.mjs)':(!ru && evidence[2]==='все'?'all':evidence[2]));
   assert.equal(cells.length,columns.length);
   return `| ${cells.join(' | ')} |`;
 });
-writeFileSync('docs/tool-matrix.md',`# Готовность ${names.length} инструментов · ${Object.keys(examples).length} по умолчанию + ${names.length-Object.keys(examples).length} в read-write
+const intro = ru ? `# Готовность ${names.length} инструментов · ${Object.keys(examples).length} по умолчанию + ${names.length-Object.keys(examples).length} в read-write
+
+[English](tool-matrix.md) · [Документация](README.ru.md)
 
 Каталог 1.0.0: ${rows.filter(r=>r.includes('| SUPPORTED |')).length} SUPPORTED,
-${rows.filter(r=>r.includes('| RESTRICTED |')).length} RESTRICTED. [Границы облачной проверки RC](live.md#кандидат-100-rc1-cd684502).
-SUPPORTED — проверенный контракт в границах [функций](features.md), RESTRICTED —
+${rows.filter(r=>r.includes('| RESTRICTED |')).length} RESTRICTED. [Границы облачной проверки RC](live.ru.md#кандидат-100-rc1-cd684502).
+SUPPORTED — проверенный контракт в границах [функций](features.ru.md), RESTRICTED —
 нужен X, либо общая конфигурация проверена только локально, либо чтение без отдельной
 локальной Web-сверки. Это не решение о выпуске. EXPERIMENTAL и UNSUPPORTED в реестре нет.
 NOT RUN — индивидуальный вызов или сравнение не проведены. Сводка накопленных свидетельств alpha.3; результаты запуска
-ведутся [по исходным сценариям](e2e-acceptance-matrix.md). PASS — подтверждён конкретный сценарий, FAIL — неустранённый отказ,
+ведутся [по исходным сценариям](e2e-acceptance-matrix.ru.md). PASS — подтверждён конкретный сценарий, FAIL — неустранённый отказ,
 BLOCKED — недостаточно свидетельств, NOT APPLICABLE — критерий неприменим.
 RO — по умолчанию, RW — read-write, D — отдельное разрешение, X — исключительный
 автор для отправки. [Проверки прав](../test/permissions.test.ts), [гонки и повтор](../test/races.ts).
 
-- [Карта вызовов и обозначения](research/tool-evidence.md) фиксирует исходные 162 имени.
+- [Карта вызовов и обозначения](research/tool-evidence.ru.md) фиксирует исходные 162 имени.
   Её дополняют [контракты](../test/command-contracts.test.ts), [восстановление](../test/recovery.test.ts),
   [диагностика](../test/devices.test.ts) и [запросы на seq 29 и 33](../test/roundtrip.mjs).
   Unit включает доменные функции и HTTP-стенд. Схема и пример проверены генератором справочника.
@@ -96,16 +105,53 @@ RO — по умолчанию, RW — read-write, D — отдельное ра
   сравниваются состояния двух читателей после проверяемых переходов семи групп
   (повторная сборка против инкрементальной, без числовых modified). Перезапуск после удаления
   объектов не доказывает отдельный холодный replay промежуточного состояния каждого инструмента.
-  Связи, конфликты, холодный replay и направления — [критерии E2E](e2e-acceptance-matrix.md).
-- [Журнал](implementation-progress.md): Q — чтение на очищенной базе, N — цикл заметки,
+  Связи, конфликты, холодный replay и направления — [критерии E2E](e2e-acceptance-matrix.ru.md).
+- [Журнал](implementation-progress.ru.md): Q — чтение на очищенной базе, N — цикл заметки,
   dom — тег, архив и повтор. Для локальных операций нет самостоятельной записи в облако.
   У серверной диагностики нет аналога в NgRx. Сверка в облачном SP оценивается отдельно.
-- [OpenCode и Hermes](clients.md): только вызовы, без переноса результатов discovery.
-  [Проверка пакета](../scripts/package.mjs): [установка 1.0.0](readiness-report.md), 12 проверок Compose и 4 клиентских.
+- [OpenCode и Hermes](clients.ru.md): только вызовы, без переноса результатов discovery.
+  [Проверка пакета](../scripts/package.mjs): [установка 1.0.0](readiness-report.ru.md), 12 проверок Compose и 4 клиентских.
   Все чтения повторены после rebuild; базовые циклы задач и заметок также сверены с холодным replay.
-  У двух общих операций BLOCKED означает запрет менять чужие данные; нет и этапа очистки.
+  У двух общих операций BLOCKED означает запрет менять чужие данные; нет и этапа очистки.`
+  : `# Readiness of ${names.length} tools · ${Object.keys(examples).length} by default + ${names.length-Object.keys(examples).length} in read-write mode
+
+[Русский](tool-matrix.ru.md) · [Documentation](README.md)
+
+1.0.0 catalog: ${rows.filter(r=>r.includes('| SUPPORTED |')).length} SUPPORTED,
+${rows.filter(r=>r.includes('| RESTRICTED |')).length} RESTRICTED. [RC cloud coverage](live.md#candidate-100-rc1-cd684502).
+SUPPORTED means a verified contract within the [feature limits](features.md).
+RESTRICTED means X is required, shared settings were tested only locally,
+or a query lacks a separate local Web comparison. This is not a release decision.
+No tools are EXPERIMENTAL or UNSUPPORTED. NOT RUN means no individual call or comparison.
+This table summarizes evidence accumulated since alpha.3. See [scenario results](e2e-acceptance-matrix.md).
+PASS confirms a specific scenario, FAIL is an unresolved failure, BLOCKED indicates
+insufficient evidence, and NOT APPLICABLE means the criterion does not apply.
+RO is the default, RW is read-write, D is additional destructive permission and X
+requires an exclusive writer for submission. See [permissions](../test/permissions.test.ts)
+and [races and retries](../test/races.ts).
+
+- The [call map and key](research/tool-evidence.md) cover the original 162 names.
+  Additional evidence: [contracts](../test/command-contracts.test.ts), [recovery](../test/recovery.test.ts),
+  [diagnostics](../test/devices.test.ts) and [queries at seq 29 and 33](../test/roundtrip.mjs).
+  Unit tests include domain functions and the HTTP harness. The reference generator validates schemas and examples.
+- [Compose](../test/lab.test.ts) checks the response through the indicated transport.
+  Web means the scenario compares affected state, not that it recomputes every field independently.
+  Integrity refers to the business outcome in Compose. For extended commands two readers compare
+  states after tested transitions in seven groups (rebuild vs. incremental, excluding numeric modified).
+  Restarting after cleanup does not establish a separate cold replay for every intermediate state.
+  See [E2E criteria](e2e-acceptance-matrix.md) for relationships, conflicts, cold replay and directions.
+- [Log](implementation-progress.md): Q = reads after cleanup, N = note cycle,
+  dom = tag, archive and recurrence. Local operations have no separate cloud write.
+  Server diagnostics have no NgRx equivalent. Cloud SP comparison is assessed separately.
+- [OpenCode and Hermes](clients.md): actual calls only, not discovery.
+  [Package check](../scripts/package.mjs): [1.0.0 install](readiness-report.md), 12 Compose and 4 client checks.
+  All queries ran again after rebuild. Basic task and note cycles were also compared against cold replay.
+  For two shared operations, BLOCKED means modifying other people's data was prohibited; there was no cleanup step.`;
+
+writeFileSync(`docs/tool-matrix${suffix}`,`${intro}
 
 | ${columns.join(' | ')} |
 |${columns.map(()=>'---').join('|')}|
 ${rows.join('\n')}
 `);
+}

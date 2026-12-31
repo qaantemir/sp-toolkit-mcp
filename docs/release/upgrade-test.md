@@ -1,38 +1,36 @@
-# Проверка миграций установленных пакетов
+# Migration tests for installed packages
+
+[Русский](upgrade-test.ru.md) · [Documentation](../README.md)
 
 ## 29.12.2026 · 1.0.0 `aaaaee07`
 
-Для `rc-stable` и `alpha-stable` выполнены по шесть запусков: обычный,
-`--lost-response`, `--crash-prepared`, `--crash-after-accept`, `--rollback`,
-`--stale-backup`. Во всех 12 проверках seq 1→2→3→3, POST создания и
-остановки по одному, после рестарта ноль. С ранее проверенными
-`alpha-beta` и `beta-rc` — четыре маршрута, 24/24.
+For `rc-stable` and `alpha-stable`, six runs were performed: normal, `--lost-response`,
+`--crash-prepared`, `--crash-after-accept`, `--rollback`, `--stale-backup`. In all 12
+verification checks, seq 1→2→3→3, one POST creation and one shutdown each, followed by zero
+after restart. For previously verified `alpha-beta` and `beta-rc` — four routes, 24/24.
 
-Первым аргументом задайте `--route alpha-beta` (по умолчанию),
-`--route beta-rc`, `--route rc-stable` или `--route alpha-stable`.
-Для обоих концов нужны локальные tgz версий `0.1.0-alpha.3`,
-`1.0.0-beta.1`, `1.0.0-rc.1` или `1.0.0` соответственно. До установки
-и создания аккаунта проверяется наличие обоих файлов.
+The first argument should be set to `--route alpha-beta` (default), `--route beta-rc`,
+`--route rc-stable`, or `--route alpha-stable`. Local tgz versions of `0.1.0-alpha.3`,
+`1.0.0-beta.1`, `1.0.0-rc.1`, or `1.0.0` are required at both ends. The presence of both files
+is verified before installation and account creation.
 
-На `790ccf5f` проверены все шесть вариантов `alpha-beta`: обычный,
-`--lost-response`, `--crash-prepared`, `--crash-after-accept`,
-`--rollback`, `--stale-backup`. Во всех случаях seq 1→2→3→3;
-POST create=1, stop=1, restart=0. Восстановление после аварии после
-принятия заняло 841 мс. Это не результат суточного Soak.
+On `790ccf5f` all six variants of `alpha-beta` were verified: standard, `--lost-response`,
+`--crash-prepared`, `--crash-after-accept`, `--rollback`, `--stale-backup`. In all cases seq
+1→2→3→3; POST create=1, stop=1, restart=0. Recovery after failure following acceptance took
+841 ms. This is not a result of daily Soak.
 
-На `01fb9245` проверен `--route alpha-beta --stale-backup`: повторная
-остановка заблокирована, seq 1→2→3→3, лишних POST нет. Для остальных
-маршрутов проверен только отказ без пакета RC или stable.
+On `01fb9245`, `--route alpha-beta --stale-backup` blocked a repeated stop, seq 1→2→3→3, with
+no extra POST. For the other routes only rejection without an RC or stable package was
+checked.
 
-## Исходный smoke: alpha.3 → beta.1
+## Original smoke: alpha.3 → beta.1
 
-Отдельный суточный запуск на установленном `0daa0a24` завершился
-`SOAK_PASS 24` за 86426 с, итоговый seq 2873. Восстановление при
-миграции заняло 792 мс, после рестарта повторных POST не было.
-Этот результат относится к ранней beta, а не к маршруту beta→RC.
+A separate 24-hour run on installed `0daa0a24` finished with `SOAK_PASS 24` after 86426 s,
+final seq 2873. Recovery during migration took 792 ms. No POST was repeated after restart.
+This result is for an early beta, not beta→RC.
 
-**PASS**, Node 26.13.0, локальный SuperSync `127.0.0.1:19876` с `test/create-user`.
-Из корня с установленными devDependencies, доступным временным каталогом и двумя готовыми архивами:
+**PASS**, Node 26.13.0, local SuperSync `127.0.0.1:19876` with `test/create-user`. From the
+root with devDependencies installed, accessible temporary directory, and two ready archives:
 
 ```sh
 NODE_TLS_REJECT_UNAUTHORIZED=1 npm_config_strict_ssl=true node scripts/upgrade-test.mjs
@@ -43,52 +41,61 @@ NODE_TLS_REJECT_UNAUTHORIZED=1 node scripts/upgrade-test.mjs --rollback
 NODE_TLS_REJECT_UNAUTHORIZED=1 node scripts/upgrade-test.mjs --stale-backup
 ```
 
-Проверенные файлы (SHA-256):
+Verified files (SHA-256):
 
 ```text
 79d6396430c46bb73986a503a6bc8546e9811d50ae91c4e48f3c89f57757e3f6  supersync-mcp-0.1.0-alpha.3.tgz
 0daa0a24a6fc88354e2cbe551a7871a3027edc321e1b956c11e60486b86b5e6f  supersync-mcp-1.0.0-beta.1.tgz
 ```
 
-Скрипт выводит хеши для сверки, устанавливает архивы через `npm install --ignore-scripts` в отдельные каталоги и проверяет версии. Запускает установленные CLI по stdio с общими временным HOME, clientId, URL и ключевыми параметрами. Исходники репозитория используются для синтетической фикстуры, шифрования начального снимка и MCP-клиента. Сборка пакетов не запускается.
+The script outputs hashes for verification, installs archives via
+`npm install --ignore-scripts` into separate directories, and checks versions. It runs
+installed CLI tools through stdio with shared HOME, clientId, URL, and key parameters.
+Repository sources are used for synthetic fixtures, encrypting the initial snapshot, and the
+MCP client. Package building is not executed.
 
-1. Alpha при seq=1 запускает таймер задачи `t`, выполняет `prepare_task` и штатно завершается.
-2. Beta читает одну запись с исходным operationId и тот же таймер целиком. До явной отправки POST нет. `sync_now` подтверждает исходные ID операции и задачи (seq=2), `stop_timer` завершает исходную сессию (seq=3). По одному POST `/api/sync/ops` на действие.
-3. Новый процесс beta выполняет `sync_now` без ID и чтение при seq=3. Очередь пуста, активного таймера нет, заголовок созданной задачи совпадает, время `t` равно исходному плюс duration. Повторных POST нет.
+1. Alpha at seq=1 starts the timer for task `t`, performs `prepare_task`, and exits normally.
+2. Beta reads one entry with the original operationId and the entire timer completely. No POST
+   is sent explicitly. `sync_now` confirms the original operation and task IDs (seq=2),
+   `stop_timer` ends the original session (seq=3). One POST to `/api/sync/ops` per action.
+3. A new beta process calls `sync_now` without an ID and reads at seq=3. The queue is empty,
+   the timer is inactive, the created task title matches and the time for `t` equals its
+   initial value plus duration. No repeated POST.
 
-`--lost-response` — PASS. Alpha отправляет подготовленную операцию. После
-HTTP 200 прокси обрывает ответ и блокирует сеть до завершения alpha. В beta
-очередь содержит тот же ID со статусом `observed` на seq 2. Подтверждение
-по журналу не увеличивает число POST. Таймер завершается однократно.
+`--lost-response` — PASS. Alpha sends the prepared operation. After HTTP 200 the proxy drops
+the response and blocks network access until alpha exits. In beta the queue contains the same
+ID with `observed` status at seq 2. Journal verification adds no POST. The timer stops exactly
+once.
 
-`--crash-prepared` и `--crash-after-accept` — PASS. Стенд посылает SIGKILL
-только своему дочернему процессу alpha после сохранения очереди либо после
-ответа сервера до передачи ответа клиенту. Beta обнаружила соответственно
-`pending` и `observed`. Запуск с восстановлением занял 836 и 842 мс.
-В обоих случаях seq 1→2→3→3, один POST создания, один остановки таймера.
+`--crash-prepared` and `--crash-after-accept` — PASS. The test harness sends SIGKILL only to
+its child process alpha after queue persistence or after the server response is received
+before delivering the response to the client. Beta detected respectively `pending` and
+`observed`. Startup with recovery took 836 and 842 ms. In both cases seq 1→2→3→3, one POST
+creation, one timer stop.
 
-`--rollback` — PASS до первой удалённой записи beta. При остановленных
-процессах сохранён весь каталог alpha. После чтения в beta её каталог
-отложен отдельно, alpha открыла восстановленную копию. Сессия таймера и
-ID записи совпали, POST отсутствовали. Повторный переход на beta и отправка
-прошли без дублей. Открытие базы beta старым клиентом не проверялось.
+`--rollback` — PASS before beta’s first remote write. With processes stopped, the entire alpha
+directory was backed up. After a read in beta, its directory was set aside and alpha opened
+the restored copy. The timer session and entry ID matched, with no POST. Another upgrade to
+beta and submission succeeded without duplicates. Opening the beta database with the old
+client was not tested.
 
-`--stale-backup` — PASS. Beta отправила подготовленную задачу и проверила
-пустую очередь. После остановки процесса стенд восстановил копию alpha
-до отправки. Повторно запущенная beta нашла исходный ID в журнале
-(`observed`, seq 2), подтвердила его без POST и однократно остановила
-таймер. Это PASS только для сверки очереди.
+`--stale-backup` — PASS. Beta sent the prepared task and verified an empty queue. After
+stopping the process, the test harness restored alpha's copy prior to the send. Upon restart,
+beta found the original ID in the journal (`observed`, seq 2), confirmed it without a POST,
+and single-terminated the timer. This is a PASS only for queue verification.
 
-**Исходный дефект `0daa0a24`:** после остановки таймера стенд повторно восстановил
-ту же копию и выполнил только чтение. Результат `STALE_TIMER
-LOCAL_ACTIVE_REMOTE_RECORDED`: при seq 3 время уже прибавлено к задаче,
-а старая локальная сессия снова отображается активной. Повторный `stop_timer`
-не выполнялся. Стенд вернул актуальный каталог. Автоматическое восстановление
-таймера из произвольно старой копии не аттестовано.
+**Original defect `0daa0a24`:** after stopping the timer, the harness restored the same backup
+again and performed only a read. Result: `STALE_TIMER LOCAL_ACTIVE_REMOTE_RECORDED`. At seq 3
+the time had already been added to the task, but the old local session appeared active again.
+The test did not call `stop_timer` again. The harness reinstated the up-to-date directory.
+Automatic timer recovery from an arbitrarily old backup is unverified.
 
-**Повтор `f3eea774`:** после восстановления копии beta сверила исходный
-ID создания (`APPLIED_REFRESH`), показала `detached:true` и отклонила
-повторный `stop_timer` с `OUTBOX`. Два POST за весь сценарий, включая
-единственную остановку. `--crash-after-accept` также пройден.
+**Replay `f3eea774`:** After restoring the beta copy, verified the original creation ID
+(`APPLIED_REFRESH`), showed `detached:true`, and rejected the retry of `stop_timer` from
+`OUTBOX`. Two POST requests for the entire scenario, including the single stop.
+`--crash-after-accept` also passed.
 
-Счётчик — локальный HTTP-прокси между CLI и лабораторией. Создание уникального аккаунта и загрузка E2EE-снимка идут напрямую до запуска CLI. Временные установки и HOME удаляются, синтетический аккаунт с данными остаётся в лаборатории. Live и оригинальный Web в этих сценариях не участвуют.
+Counter — a local HTTP proxy between the CLI and the lab. Creation of a unique account and
+loading of the E2EE snapshot occur directly prior to CLI startup. Temporary configurations and
+HOME are deleted, while the synthetic account with data remains in the lab. Live and the
+original Web do not participate in these scenarios.

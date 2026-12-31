@@ -1,45 +1,43 @@
-# §11. Локальная надёжность
+# §11. Local Reliability
 
-## Суточный Soak установленного RC `cd684502`
+[Русский](reliability.ru.md) · [Documentation](README.md)
 
-28–29 декабря 2026, `beta-rc --soak 24`: **PASS**, 86 426 404 мс
-по монотонным часам. После миграции seq 3→2873: 2870 обновлений.
-На каждом шаге проверены чтение вторым клиентом, пустая очередь и точное
-число POST. После финального рестарта подтверждены последнее значение
-и `validate_state`. Манифест RC совпал до и после запуска.
+## 24-hour soak of installed RC `cd684502`
 
-143 пробы (seq 20–2860): SQLite 12 288 байт во всех пробах, RSS клиентов
-124 932–141 500 и 124 316–143 484 КиБ. Процессы перезапускались раз в час.
-Пик всей службы systemd 2,8 ГиБ, swap 149,3 МиБ; это не RSS одного клиента.
-SHA-256 `soak.log`: `667e783ecf4423f421496781b1391f487e6294abe1d098a722663bea7cfba287`.
-В локальном 1.0.0 `dist/core.js` и `dist/poc.js` побайтно совпадают с RC,
-в `dist/server.js` изменена только строка версии. Зависимости и конфигурация
-не менялись. Результат применим к сборке, отдельного суточного запуска 1.0.0 нет.
+28–29 December 2026, `beta-rc --soak 24`: **PASS**, 86 426 404 ms by the monotonic clock.
+After migration, seq 3→2873: 2870 updates. Each step checked the second client’s read, an
+empty queue and the exact POST count. After the final restart the last value and
+`validate_state` were confirmed. The RC manifest matched before and after the run.
 
-## Установленные пакеты и настоящий локальный SuperSync
+143 runs (seq 20–2860): SQLite 12 288 bytes in all runs, RSS of clients 124 932–141 500 and
+124 316–143 484 KiB. Processes were restarted once per hour. Peak systemd memory usage was 2.8
+GiB, swap 149.3 MiB; this does not represent RSS of a single client. SHA-256 `soak.log`:
+`667e783ecf4423f421496781b1391f487e6294abe1d098a722663bea7cfba287`. Local 1.0.0 `dist/core.js`
+and `dist/poc.js` byte-for-byte match the RC, only a version string has changed in
+`dist/server.js`. Dependencies and configuration remained unchanged. Results apply to the
+build; there is no separate daily run of 1.0.0.
 
-После запуска Compose и сборки обоих tgz:
+## Installed packages and current local SuperSync
+
+After launching Compose and building both tgz:
 
 ```sh
 NODE_TLS_REJECT_UNAUTHORIZED=1 node scripts/upgrade-test.mjs --soak smoke
 NODE_TLS_REJECT_UNAUTHORIZED=1 node scripts/upgrade-test.mjs --route beta-rc --soak 24
 ```
 
-Для расширенного прогона заменить `24` на `72`. Стенд привязан к loopback.
-После проверки перехода два клиента целевой версии с разными ID по очереди
-записывают изменения одновременно с чтением второго клиента. Раз в час
-процессы перезапускаются. Проверяются итоговые заголовки, последовательность,
-число POST, очередь и последняя валидация после рестарта. Ошибка завершает
-прогон. `SOAK_PASS smoke` не засчитывается за сутки. Лабораторный аккаунт
-остаётся в Compose. Не перезапускайте стенд до конца измерения.
-Для измерения RSS нужен Linux с доступом к `/proc/<pid>/status`.
-`RECOVERY` фиксирует время запуска с восстановлением и размер SQLite.
-`SOAK` содержит прошедшие секунды, позицию журнала, RSS обоих процессов
-в КиБ и размер основного файла SQLite в байтах (без WAL).
+For the extended run replace `24` with `72`. The lab binds to loopback. After migration
+checks, two clients of the target version with different IDs alternate writes while the other
+client reads. Processes restart hourly. Checks cover final titles, sequence, POST count, queue
+and final validation after restart. Any error ends the run. `SOAK_PASS smoke` does not count
+as a full day. The lab account remains in Compose. Do not restart the lab until measurement
+ends. Measuring RSS requires Linux with access to `/proc/<pid>/status`. `RECOVERY` records
+startup time including recovery and SQLite size. `SOAK` records elapsed seconds, journal
+position, both processes’ RSS in KiB and main SQLite file size in bytes (excluding WAL).
 
-## Изолированный replay
+## Isolated replay
 
-Из корня с установленными по lock-файлу зависимостями, по одному профилю:
+From the root with dependencies set by lock file, one profile at a time:
 
 ```bash
 node scripts/reliability.mjs smoke
@@ -49,64 +47,62 @@ node scripts/reliability.mjs 24h 11001 > soak-24h.log 2>&1
 node scripts/reliability.mjs 72h 11001 > soak-72h.log 2>&1
 ```
 
-Для длительных запусков хранить лог вне Git, рядом записать ревизию, изменения
-рабочего дерева и лимиты машины. Не усыплять хост. Сначала smoke, затем
-property и stress. Длительный replay исследовательский. Обязательные 24 часа
-двухклиентского soak выполняются после заморозки RC, не после каждой beta.
+For long-running runs, store the log outside of Git, alongside a revision, changes to the work
+tree, and machine limits. Do not put the host to sleep. Start with smoke, then property and
+stress tests. Long-term replay for exploratory purposes. Mandatory 24-hour two-client soak
+tests are performed after freezing RC, not after each beta.
 
-`property 11001` теперь выполняет восемь независимых последовательностей
-по 1024 операции с seed 11001–11008. На ревизии `fdff47f7` совпали 8192
-сравнения с моделью: 2196 добавлений тега, 1964 удаления, 1818 сохранений
-членства и 2214 сохранений отсутствия. Проверены заголовки всех задач,
-проект и порядок задач, обе стороны связи с тегом, уникальность обратного
-списка. 512 ссылок на отсутствующий тег отклонены без мутации, проверено
-равенство после JSON-восстановления. Расхождений 0. Генератор покрывает
-только LWW-патчи задач, а не все типы операций.
-Обычный Vitest без переменных запускает 64 шага без пауз.
+`property 11001` now performs eight independent sequences of 1024 operations with seed
+11001–11008. On revision `fdff47f7`, 8192 model comparisons matched: 2196 tag additions, 1964
+tag deletions, 1818 membership saves, and 2214 absence saves. Headers of all tasks, projects,
+and task order were verified, both sides of tag relationships, and uniqueness of reverse
+lists. 512 references to missing tags were rejected without mutation; equality after JSON
+reconstruction was verified. Discrepancies: 0. The generator covers only LWW patch operations
+for tasks, not all types of operations. A regular Vitest without variables runs 64 steps
+without pauses.
 
-## Нагрузка и критерии
+## Load and criteria
 
-Один процесс теста удерживает состояние 64 синтетических задач (stress:
-10 000). Seed — uint32, по умолчанию 11001. На каждом шаге генератор выбирает
-задачу и членство в теге, меняет название через TASK LWW patch. После `apply`
-проверяются `validate`, названия и теги **всех** задач по независимой модели
-Map/Set, обратное членство без дублей и порядок задач проекта. Перед каждым
-16-шаговым блоком проверяются отказ `REFERENCE` для отсутствующего тега,
-неизменность входа при отказе и восстановление через JSON и `snapshot.parse`.
+A single test process holds 64 synthetic tasks in memory (stress: 10 000). The seed is a
+uint32, default 11001. At each step the generator picks a task and tag membership and changes
+the title via a TASK LWW patch. After `apply`, the test checks `validate`, titles and tags for
+**all** tasks against an independent Map/Set model, reciprocal membership with no duplicates,
+and project task order. Before each 16-step block it checks `REFERENCE` rejection for a
+missing tag, unchanged input after rejection and recovery via JSON and `snapshot.parse`.
 
-Smoke (2 с) и soak используют один цикл с паузой 100 мс после операции.
-Property и stress выполняют фиксированное число шагов без пауз.
-Повтор с тем же seed и размером воспроизводит последовательность до `count`
-успешных шагов; при ошибке проверить следующий шаг. Длина временного прогона
-в операциях зависит от машины. Автоматического сокращения контрпримера нет.
+Smoke (2 s) and soak use one cycle with a 100 ms pause after each operation. Property and
+stress perform a fixed number of steps without pauses. A repeat with the same seed and size
+reproduces the sequence until `count` successful steps are achieved; on error, verify the next
+step. The duration of the temporary run in operations depends on the machine. Automatic
+reduction of counterexamples is not available.
 
-Требуются код выхода 0 и `pass` после полного профиля. Порог выборочного
-RSS процесса — строго ниже 1 GiB, для временных профилей минимум 1 операция/с
-в среднем за заданный интервал. В логе `start`, каждую минуту `heartbeat`,
-в конце `pass` или `failed`; память в байтах. При зависании внешний таймаут —
-длительность плюс 5 минут. Обрыв без `pass` не засчитывать. Сравнить heapUsed
-и peakRss по часам; порог RSS сам по себе не доказывает отсутствие утечки.
+Exit codes 0 and `pass` are required after full profile completion. The threshold for
+selective RSS process monitoring is strictly below 1 GiB; for temporary profiles, a minimum of
+1 operation per second on average over the specified interval. In the log, `start`, every
+minute `heartbeat`, at the end of `pass` or `failed`; memory in bytes. In case of hang, the
+external timeout is set to duration plus 5 minutes. Failures without `pass` are not counted.
+Compare heapUsed and peakRss by clock hour; RSS alone does not prove the absence of memory
+leaks.
 
-## Фактический короткий прогон
+## Actual Short Run
 
-Node v26.13.0, Vitest 4.1.12, Linux, UTC, seed 11001. Короткие профили
-запускались параллельно; время цикла без запуска Vitest, не эталон скорости.
+Node v26.13.0, Vitest 4.1.12, Linux, UTC, seed 11001. Short profiles were run in parallel;
+cycle time without Vitest execution, not the benchmark speed.
 
-|Профиль|Шагов|мс|Пиковый RSS, байт|Статус|
+|Profile|Steps|ms|Peak RSS, bytes|Status|
 |---|---:|---:|---:|---|
 |smoke|20|2030|152219648|PASS|
 |property|4096|906|206503936|PASS|
 |stress|64|2177|293838848|PASS|
-|24h|859416|86400079|205873152|PASS, исследовательский replay beta, seed 11001|
-|72h|—|—|—|Не запускался|
+|24h|859416|86400079|205873152|PASS, investigative replay beta, seed 11001|
+|72h|—|—|—|Did not start|
 
-В суточном replay на 64 задачах максимальный интервал между записями
-составил 60,101 с. Медиана `heapUsed` по первым и последним 60 heartbeat
-составила 48,15 и 58,52 МиБ. Эти измерения не доказывают отсутствие
-утечки. Хеш исходников при старте не фиксировался; это не Soak RC.
+In the daily replay on 64 tasks, the maximum interval between writes was 60.101 s. The median
+`heapUsed` for the first and last 60 heartbeat samples was 48.15 and 58.52 MiB, respectively.
+These measurements do not prove the absence of memory leak. The hash of the sources at startup
+was not recorded; this is not Soak RC.
 
-`npm run check` и точечный oxlint прошли. Тест изолирован в памяти:
-без сети, live, E2EE, outbox, рестарта процесса и независимого SP. Stress
-измеряет размер состояния, не конкуренцию клиентов. Это проверка конкретного
-перехода replay, не подтверждение надёжности полного MCP или прохождения
-интеграционных gates.
+`npm run check` and point oxlint passed. The test is isolated in memory: no network, live,
+E2EE, outbox, process restart, and independent SP. Stress measures state size, not client
+concurrency. This is a verification of a specific replay transition, not confirmation of full
+MCP reliability or passage through integration gates.

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ function pack() {
   const [info] = JSON.parse(npm('pack', '--silent', '--json', '--pack-destination', dir));
   assert.equal(info.version, pkg.version);
   assert.equal(info.name, pkg.name);
-  for (const path of ['vendor/LICENSE', 'LICENSE', 'THIRD_PARTY_NOTICES.md'])
+  for (const path of ['vendor/LICENSE', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.ru.md'])
     assert(info.files.some(file => file.path === path));
   const digest = createHash('sha256').update(readFileSync(join(dir, info.filename))).digest('hex');
   return `${digest}  ${info.filename}\n`;
@@ -37,5 +37,8 @@ sbom.dependencies.push({ ref: sp, dependsOn: [nanoid] }, { ref: nanoid, dependsO
 const inventory = JSON.stringify(sbom, null, 2) + '\n';
 writeFileSync(join(dir, 'sbom.cdx.json'), inventory);
 writeFileSync(join(dir, 'SHA256SUMS'), checksum + `${createHash('sha256').update(inventory).digest('hex')}  sbom.cdx.json\n`);
-copyFileSync(`docs/release/notes-${pkg.version}.md`, join(dir, 'release-notes.md'));
+// A GitHub release body has no relative links to the source tree.
+const notes = ['', '.ru'].map(suffix =>
+  readFileSync(`docs/release/notes-${pkg.version}${suffix}.md`, 'utf8').replace(/^# .+\n\n\[.+\n\n/, ''));
+writeFileSync(join(dir, 'release-notes.md'), `# ${pkg.name} ${pkg.version}\n\n[English](#english) · [Русский](#русский)\n\n## English\n\n${notes[0]}\n## Русский\n\n${notes[1]}`);
 console.log(dir, checksum);

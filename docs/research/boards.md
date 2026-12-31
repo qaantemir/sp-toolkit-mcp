@@ -1,70 +1,74 @@
-# Доски и панели SP 20.4.0
+# SP Boards and Panels 20.4.0
 
-Сверено с `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`. В [реестре][registry] `BOARD` —
-массив `boards.boardCfgs`. В [creators][actions] доска и её панели используют общее
-пространство ID. [OperationLogEffects][capture] сохраняет `actionPayload` без `type` и
-`meta`, `entityChanges: []`, для сортировки — `entityIds: ids`, `entityId: ids[0]`.
-Для одиночного действия MCP проверяет `entityId` и, если передан, `entityIds: [entityId]`.
+[Русский](boards.ru.md) · [Documentation](../README.md)
 
-| `[Boards] …` | Код, ключ | `actionPayload` и результат [reducer][reducer] |
+Verified against `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`. In the [registry][registry]
+`BOARD` — array `boards.boardCfgs`. In [creators][actions], the board and its panels use a
+shared ID space. [OperationLogEffects][capture] stores `actionPayload` without `type` and
+`meta`, `entityChanges: []`, for sorting — `entityIds: ids`, `entityId: ids[0]`. For a single
+MCP action, the `entityId` is checked, and if provided, `entityIds: [entityId]` is used.
+
+| `[Boards] …` | Code, key | `actionPayload` and result [reducer][reducer] |
 |---|---|---|
-| `Add Board` | CRT, `board.id` | `{board}` — добавление в конец. |
-| `Update Board` | UPD, `id` | `{id, updates}` — только изменённые поля доски. Для существующих панелей сохраняется текущий порядок карточек. |
-| `Remove Board` | DEL, `id` | `{id}` — удаление представления, задачи остаются. |
-| `Update Panel Cfg` | UPD, `panelCfg.id` | `{panelCfg}` — проверенное **отсутствие изменения**. Только входящее действие. |
-| `Update Panel Cfg TaskIds` | UPD, `panelId` | `{panelId, taskIds}` — замена подсказок ручного порядка одной панели. |
-| `Sort Boards` | MOV, `ids[0]` | `{ids}` — указанные доски в заданном порядке; в replay неуказанные сохраняются в конце. |
+| `Add Board` | CRT, `board.id` | `{board}` — addition to the end. |
+| `Update Board` | UPD, `id` | `{id, updates}` — only modified board fields. For existing panels, the current card order is preserved. |
+| `Remove Board` | DEL, `id` | `{id}` — removal of the board; tasks remain. |
+| `Update Panel Cfg` | UPD, `panelCfg.id` | `{panelCfg}` — verified **absence of change**. Only incoming action. |
+| `Update Panel Cfg TaskIds` | UPD, `panelId` | `{panelId, taskIds}` — replacement of manual ordering hints for a single panel. |
+| `Sort Boards` | MOV, `ids[0]` | `{ids}` — specified boards in the given order; boards not specified are preserved at the end in replay. |
 
-## Почему заголовок меняет `Update Board`
+## Why renaming uses `Update Board`
 
-Для `Update Panel Cfg` есть creator, но [обработчик закомментирован][inactive].
-В этом SHA нет отдельного effect или meta-reducer, который применял бы `panelCfg`.
-[Replay MCP](../../src/boards.ts) проверяет тип, ID существующей панели, строгую
-[форму][model] и новые ссылки на задачи, проекты и теги. Допустимы отсутствие
-`projectIds` и устаревшее `sortByDue: 'off' | 'asc' | 'desc'`. Уже сохранённые
-устаревшие ссылки могут остаться. Затем запускается оригинальный reducer и сверяется
-неизменность всего состояния, даже если получены другие заголовок и порядок карточек.
-Неизвестные поля, дубли ID и дополнительные изменения не принимаются.
+For `Update Panel Cfg` there is a creator, but [the handler is commented out][inactive]. In
+this SHA, there is no separate effect or meta-reducer that would apply `panelCfg`. [Replay
+MCP](../../src/boards.ts) checks the type, ID of the existing panel, strict [schema][model],
+and new references to tasks, projects, and tags. Missing `projectIds` and outdated
+`sortByDue: 'off' | 'asc' | 'desc'` are allowed. Already saved outdated references may remain.
+Then the original reducer is executed and the integrity of the entire state is verified, even
+if different titles and card orders are received. Unknown fields, duplicate IDs, and
+additional changes are not accepted.
 
-[Редактор][editor] при изменении заголовка отправляет `Update Board` с ID **доски**
-и `updates: {panels}`. [getViewUpdates][updates] передаёт все панели с актуальными
-`taskIds` для совместимости со старыми получателями. В этом SHA [keepStoredTaskIds][order]
-защищает от перезаписи более свежего порядка карточек (#11388).
+[Editor][editor] sends `Update Board` with ID **board ID** and `updates: {panels}` when
+modifying the title. [getViewUpdates][updates] passes all panels with current `taskIds` for
+compatibility with older receivers. In this SHA [keepStoredTaskIds][order] protects against
+overwriting a more recent card order (#11388).
 
-## Контракт MCP
+## MCP Contract
 
-- `list_boards {}` сохраняет прежний результат `id, title, cols, panelCount`.
-  При `{"includePanels":true}` добавляется `panels: [{id,title}]` в порядке отображения.
-  Заголовки хранятся как текст или ключи перевода. Фильтры, `taskIds` и дополнительные
-  поля не выдаются. Действуют пагинация 1–100 досок и лимит ответа 64 КиБ.
-- `rename_board_panel {"expectedSeq":7,"id":"mcp-board-b","panelId":"mcp-board-b-TO_DO","title":"В работе"}`
-  меняет один заголовок (1–500 символов). Допустима двухколоночная доска MCP, где от
-  шаблона отличаются только заголовки и ручной порядок карточек. Неизвестные поля даже
-  соседней панели блокируют отправку. Возвращается ID доски.
-- `reorder_boards {"expectedSeq":8,"ids":["b","a"]}` — пример для двух досок.
-  Как [боковое меню SP][sort], команда передаёт **весь** порядок: 2–[1000][limit]
-  уникальных ID без пропусков и новых досок. Возвращается первый ID нового порядка.
-  При чтении нескольких страниц нужен один и тот же `seq`.
-- Обе команды требуют `read-write` и свежий `expectedSeq`. Подтверждение:
-  `data: {status:"confirmed", id, operationId}`. Повтор текущего значения — `CONFLICT`;
-  неверная форма — `INVALID_PARAMS`, неизвестная доска при правке — `NOT_FOUND`,
-  чужая панель или несовпадение состава досок — `REFERENCE`, нестандартная структура
-  при правке — `UNSUPPORTED`. Проверка `expectedSeq` локальная, не серверный CAS.
-- `rename_board` и `delete_board` по-прежнему требуют исходный шаблон. Сначала
-  восстановить заголовки `F.BOARDS.DEFAULT.TO_DO` и `F.BOARDS.DEFAULT.DONE`; ручные
-  `taskIds` должны быть пусты. Удаление требует точного названия, отсутствия привязки
-  стартовой страницы и `SP_ALLOW_DESTRUCTIVE_OPERATIONS=true`.
+- `list_boards {}` preserves the previous result `id, title, cols, panelCount`. When
+  `{"includePanels":true}` is specified, it adds `panels: [{id,title}]` in display order.
+  Headers are stored as text or translation keys. Filters, `taskIds`, and additional fields
+  are not returned. Pagination limits results to 1–100 boards, with a response size limit of
+  64 KiB.
+- `rename_board_panel {"expectedSeq":7,"id":"mcp-board-b","panelId":"mcp-board-b-TO_DO","title":"In progress"}`
+  changes one panel title (1–500 characters). A two-column MCP board is supported, where only
+  panel titles and manual card ordering differ from the template. Unknown fields from a
+  neighboring panel block delivery. Returns the board ID.
+- `reorder_boards {"expectedSeq":8,"ids":["b","a"]}` — example for two boards. As the [SP side
+  menu][sort], the command sends the **entire** order: 2–[1000][limit] unique IDs without gaps
+  or new boards. It returns the first ID of the new order. A single `seq` must be used when
+  reading multiple pages.
+- Both commands require `read-write` and a fresh `expectedSeq`. Confirmation:
+  `data: {status:"confirmed", id, operationId}`. Replaying the current value — `CONFLICT`;
+  invalid format — `INVALID_PARAMS`, unknown board during edit — `NOT_FOUND`, foreign panel or
+  mismatched board composition — `REFERENCE`, non-standard structure during edit —
+  `UNSUPPORTED`. `expectedSeq` verification is local and not server-side CAS.
+- `rename_board` and `delete_board` still require the original template. First restore the
+  titles `F.BOARDS.DEFAULT.TO_DO` and `F.BOARDS.DEFAULT.DONE`; manual `taskIds` must be empty.
+  Deletion requires an exact name, absence of start page association, and
+  `SP_ALLOW_DESTRUCTIVE_OPERATIONS=true`.
 
-## Проверки и подключение SDK
+## Checks and SDK Integration
 
-[Unit](../../test/boards.test.ts) проверяет replay с `vendor/reducers.js`, состав операции,
-сохранение скрытых полей и порядок, отказ при подмене и сценарий очистки на синтетическом
-состоянии. Это не свидетельство прохождения SDK через stdio, Web или облака.
+[Unit](../../test/boards.test.ts) verifies replay with `vendor/reducers.js`, operation
+composition, hidden field preservation, and order, rejects on substitution, and checks the
+cleanup scenario on synthetic state. This is not evidence of SDK passing through stdio, Web,
+or cloud.
 
-[boardCycle](../../test/boards.mjs) без `reorder` сохраняет старый сценарий. Для
-расширенного цикла в `test/domains.mjs` требуется отдельный вызов `call`: общий `write`
-проверяет владение **всеми** `args.ids`, а неизменный префикс может включать доски SP.
-Перед отправкой сверяются текущий список и принадлежность двух переставляемых ID.
+[boardCycle](../../test/boards.mjs) without `reorder` preserves the old scenario. For an
+extended cycle in `test/domains.mjs`, a separate `call` is required: a general `write` checks
+ownership of **all** `args.ids`, and the immutable prefix may include SP boards. Before
+delivery, the current list and membership of the two movable IDs are verified.
 
 ```js
 await boardCycle({
@@ -85,13 +89,13 @@ await boardCycle({
 });
 ```
 
-Цикл требует полную исходную страницу и место для двух досок. Меняются местами только
-две новые доски в конце списка. В `finally` сверяется ожидаемая проекция, возвращается
-исходный заголовок, удаляются только объекты по полученным ID с точным подтверждением
-названий. После каждого удаления проверяется весь список, в конце — равенство исходному.
-При посторонней правке или неоднозначном результате очистка останавливается.
-Для независимой проверки сравнить `boards.boardCfgs` в SP до и после каждого шага,
-включая `panels` и `taskIds`, и повторить чтение с холодного старта.
+The cycle requires the full original page and space for two boards. Only two new boards at the
+end of the list are swapped. In `finally`, the expected projection is verified, the original
+title is returned, and only objects are deleted by received IDs with exact confirmation of
+names. After each deletion, the entire list is checked, and at the end, equality to the
+original is confirmed. If an external edit occurs or if the result is ambiguous, cleanup is
+halted. For independent verification, compare `boards.boardCfgs` in SP before and after each
+step, including `panels` and `taskIds`, and perform a read from a cold start.
 
 [registry]: https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/core/entity-registry.ts#L309-L315
 [actions]: https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/boards/store/boards.actions.ts#L6-L83

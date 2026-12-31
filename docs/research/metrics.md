@@ -1,47 +1,66 @@
-# Дневные метрики Super Productivity
+# Daily Metrics of Super Productivity
 
-Сверено с [SP 20.4.0, `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`](https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric).
-В [реестре SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/core/entity-registry.ts#L234-L244)
-`METRIC` — срез `metric` с `ids` и `entities`. ID — календарный день `YYYY-MM-DD`.
-Он должен совпадать с `entityId` и единственным элементом `entityIds`, если массив передан.
-В [журнале](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L303-L346)
-у всех пяти действий пустой `entityChanges`, без локальных `type` и `meta` внутри `actionPayload`.
+[Русский](metrics.ru.md) · [Documentation](../README.md)
 
-| [Действие](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/store/metric.actions.ts) | Код | `actionPayload` | Поведение [reducer](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/store/metric.reducer.ts#L28-L76) |
+Verified against [SP 20.4.0,
+`6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`](https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric).
+In the [SP
+registry](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/core/entity-registry.ts#L234-L244)
+`METRIC` — a state slice `metric` with `ids` and `entities`. ID is a calendar day
+`YYYY-MM-DD`. It must match `entityId` and be the sole element of `entityIds` if an array is
+provided. In the
+[journal](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L303-L346)
+all five actions have an empty `entityChanges`, with no local `type` or `meta` inside
+`actionPayload`.
+
+| [Action](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/store/metric.actions.ts) | Code | `actionPayload` | Behavior [reducer](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/store/metric.reducer.ts#L28-L76) |
 |---|---|---|---|
-| `[Metric] Add Metric` | CRT | `{metric}` | Добавляет день, MCP отклоняет занятый ID. |
-| `[Metric] Update Metric` | UPD | `{metric:{id,changes}}` | Патч; при отсутствии дня SP добавляет его с начальными полями. |
-| `[Metric] Upsert Metric` | UPD | `{metric}` | Объединяет поля; новый день получает только переданные поля. Только replay. |
-| `[Metric] Log Focus Session` | UPD | `{day,duration}` | Добавляет длительность в мс. При отсутствии дня SP создаёт его с начальными полями. |
-| `[Metric] Delete Metric` | DEL | `{id}` | Удаляет запись дня целиком, без каскада. MCP отклоняет отсутствующий ID. |
+| `[Metric] Add Metric` | CRT | `{metric}` | Adds a day, MCP rejects occupied ID. |
+| `[Metric] Update Metric` | UPD | `{metric:{id,changes}}` | Patch; if the day is missing in SP, it adds it with initial fields. |
+| `[Metric] Upsert Metric` | UPD | `{metric}` | Merges fields; a new day receives only the provided fields. Only replay. |
+| `[Metric] Log Focus Session` | UPD | `{day,duration}` | Adds duration in ms. If the day is missing, SP creates it with initial fields. |
+| `[Metric] Delete Metric` | DEL | `{id}` | Deletes the entire day entry without cascade. MCP rejects a missing ID. |
 
-[Начальные поля](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/metric.const.ts):
-`focusSessions: []`, `reflections: []`, `remindTomorrow: false`.
-[Эффект Focus Mode](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/focus-mode/store/focus-mode.effects.ts#L780-L794)
-вызывает [MetricService](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/metric.service.ts#L98-L109)
-после завершения сессии. Порог — 1 000 мс. Само действие не меняет таймер или время задачи.
-Одинаковые длительности двух разных операций учитываются дважды; дедупликация — по ID операции в клиенте.
+[Initial
+fields](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/metric.const.ts):
+`focusSessions: []`, `reflections: []`, `remindTomorrow: false`. [Focus Mode
+effect](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/focus-mode/store/focus-mode.effects.ts#L780-L794)
+triggers
+[MetricService](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/metric.service.ts#L98-L109)
+after session completion. Threshold — 1 000 ms. The action itself does not modify the timer or
+task duration. Durations of two different operations are counted twice; deduplication is based
+on operation ID in the client.
 
-## Границы MCP
+## MCP Boundaries
 
-- `get_metric {date}` возвращает `{metric: null}` для свободного дня. Отсутствие среза — `MISSING_SLICE`.
-  Выдаются только поля [модели](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/metric.model.ts#L5-L34).
-  До 1 000 сессий, 100 записей размышлений и 8 192 символов на текст; сохраняется общий лимит ответа 64 КиБ.
-- `create_metric {date,…}` и `update_metric {id,…}` принимают хотя бы одно из `notes`, `reflection`,
-  `impactOfWork` (1–4), `energyCheckin` (1–3). При replay допустим также [сброс звёзд до нуля](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/impact-stars/impact-stars.component.ts#L97-L102).
-  Для `reflection` сохраняется [исходный `created`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/reflection-note/reflection-note.component.ts#L151-L170);
-  несколько записей не перезаписываются. `notes` — отдельное поле, в форме SP показано `reflection`.
-- `log_focus_session {id,duration}` добавляет от 1 000 до 86 400 000 мс.
-  В отличие от входящего replay, обе команды изменения требуют существующий день.
-  Для корректировки массива сессий используйте [редактор SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/dialog-focus-session-edit/dialog-focus-session-edit.component.ts#L157-L166).
-- Для записи нужны `read-write` и свежий `expectedSeq`. `delete_metric {id,expected}` дополнительно
-  требует `SP_ALLOW_DESTRUCTIVE_OPERATIONS=true`. `expected` — весь объект `metric` последнего чтения.
-  При несовпадении, в том числе из-за скрытых полей, — `CONFLICT`. Проверка локальная,
-  не серверный CAS. При гонке удаления и правки у SP [нет отдельного восстановления METRIC](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/core/recreate-fallback.const.ts#L55-L63).
+- `get_metric {date}` returns `{metric: null}` for a free day. Missing slice —
+  `MISSING_SLICE`. Only fields from the
+  [model](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/metric.model.ts#L5-L34)
+  are returned. Up to 1,000 sessions, 100 reflection entries, and 8,192 characters in text;
+  the total response size limit is 64 KiB.
+- `create_metric {date,…}` and `update_metric {id,…}` require at least one of `notes`,
+  `reflection`, `impactOfWork` (1–4) or `energyCheckin` (1–3). Replay also accepts [resetting
+  stars to
+  zero](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/impact-stars/impact-stars.component.ts#L97-L102).
+  For `reflection` the [original
+  `created`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/reflection-note/reflection-note.component.ts#L151-L170)
+  is preserved. Multiple entries are not overwritten. `notes` is separate; the SP form
+  displays `reflection`.
+- `log_focus_session {id,duration}` adds between 1,000 and 86,400,000 ms. Unlike incoming
+  replay, both change commands require an existing day. To adjust the session array, use the
+  [SP
+  Editor](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/metric/dialog-focus-session-edit/dialog-focus-session-edit.component.ts#L157-L166).
+- For a write, `read-write` and a fresh `expectedSeq` are required.
+  `delete_metric {id,expected}` additionally requires `SP_ALLOW_DESTRUCTIVE_OPERATIONS=true`.
+  `expected` is the entire `metric` object from the last read. In case of mismatch, including
+  due to hidden fields, a `CONFLICT` is returned. The check is local and not a server-side
+  CAS. In case of a race between deletion and editing, SP [does not have separate recovery for
+  METRIC](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/core/recreate-fallback.const.ts#L55-L63).
 
-[Модульные проверки](../../test/metrics.test.ts) используют оригинальный reducer в `vendor/reducers.js`.
-[Цикл](../../test/metrics.mjs) выбирает прошлый день по ID запуска, проверяет отсутствие записи,
-помещает маркер запуска в `notes` и сверяет весь день после каждого шага. При посторонней правке
-удаление блокируется. Для независимой сверки в изолированном профиле Web сравнить `root.metric`
-на каждом шаге и после холодного старта; обратный путь — изменить оценку в SP (`Upsert Metric`).
-Модульные проверки сами по себе не подтверждают прохождение Web или облака.
+[Module checks](../../test/metrics.test.ts) use the original reducer from
+`vendor/reducers.js`. [Cycle](../../test/metrics.mjs) selects the previous day by run ID,
+checks for the absence of an entry, places a run marker in `notes`, and verifies the entire
+day after each step. Edits by third parties are blocked during deletion. For independent
+verification in an isolated Web profile, compare `root.metric` at each step and after cold
+start; the reverse path involves updating the metric in SP (`Upsert Metric`). Module checks
+themselves do not confirm passage through Web or the cloud.

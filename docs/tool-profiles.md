@@ -1,39 +1,39 @@
-# Профили инструментов
+# Tool profiles
 
-Профиль читается при запуске. После изменения перезапустите MCP и обновите список инструментов клиента.
+[Русский](tool-profiles.ru.md) · [Documentation](README.md)
 
-| `SP_TOOL_PROFILE` | Группы |
+The server reads the profile at startup. After changing it, restart MCP and refresh the
+client’s tool list.
+
+| `SP_TOOL_PROFILE` | Groups |
 |---|---|
-| `full` (по умолчанию) | Все 13 групп |
-| `minimal` | `tasks`, `subtasks`, `planner`, `sync` и только `list_projects` из `projects` |
-| `standard` | `minimal` плюс `projects`, `tags`, `notes`, `recurrence`, `time_tracking` |
-| `custom` | Только группы из `SP_TOOL_GROUPS` |
+| `full` (default) | All 13 groups |
+| `minimal` | `tasks`, `subtasks`, `planner`, `sync` and only `list_projects` from `projects` |
+| `standard` | `minimal` plus `projects`, `tags`, `notes`, `recurrence`, `time_tracking` |
+| `custom` | Only groups named in `SP_TOOL_GROUPS` |
 
-Описание `search_tasks` в `tools/list` учитывает доступность группы
-`habits`. Без неё поиск сообщает об ограничении профиля; с ней указывает
-на `list_habits`. Сам поиск в обоих случаях проверяет заголовки и описания
-активных задач во всех проектах, включая бэклог. Пустая выдача не означает,
-что одноимённой привычки нет. При нескольких одноимённых задачах уточните проект.
+The `search_tasks` description in `tools/list` depends on whether `habits` is available.
+Without it, the description explains the profile limit; with it, the description points to
+`list_habits`. In both cases the search covers active task titles and descriptions across all
+projects, including the backlog. An empty result does not rule out a habit with that name. If
+several tasks have the same title, ask which project the user means.
 
-В `minimal` и `standard` управление вложениями и ссылками недоступно.
-В `custom` оно относится к `workspace`. Если запрошенная операция
-недоступна, сообщите об ограничении. Не меняйте другое поле или объект
-вместо неё. Явная просьба добавить URL в описание задачи допускает
-`update_task` с полем `notes` при наличии права записи. Это изменение
-текста, а не вложение. Подсказки не гарантируют поведения модели.
+`minimal` and `standard` cannot manage attachments and links. In `custom` these belong to
+`workspace`. If an operation is unavailable, explain the limitation. Do not change another
+field or object instead. If the user explicitly asks to put a URL in a task description and
+writes are allowed, use `update_task` with `notes`. This edits text; it does not add an
+attachment. Tool hints do not guarantee model behavior.
 
-Без `recurrence` поле `repeatCfgId` в задаче остаётся ссылкой на правило.
-Определить по нему интервал повторения или состояние паузы нельзя.
+Without `recurrence`, a task’s `repeatCfgId` is still a reference to a rule. It cannot tell
+you the repeat interval or whether the rule is paused.
 
-В `minimal` описания `search_tasks` и `list_projects` предупреждают,
-что отдельные заметки и архив задач недоступны. В `standard` доступны
-заметки, но не архив задач. В `custom` подсказки зависят от выбранных
-групп `notes` и `archive`. Описание задачи не заменяет заметку, а
-точки восстановления синхронизации не восстанавливают отдельные задачи.
-Без группы `notes` описание `get_task` уточняет, что поле `notes`
-содержит описание конкретной задачи, а не отдельную заметку.
+In `minimal`, the descriptions of `search_tasks` and `list_projects` warn that standalone
+notes and the task archive are unavailable. `standard` includes notes but not the archive. In
+`custom`, these hints depend on `notes` and `archive`. A task description is not a standalone
+note. Sync restore points cannot restore individual tasks. Without the `notes` group the
+`get_task` description clarifies that its `notes` field contains the task’s own description.
 
-Пример для задач и заметок с возможностью проверки синхронизации:
+Example: tasks and notes with sync checks enabled:
 
 ```dotenv
 SP_TOOL_PROFILE=custom
@@ -41,55 +41,53 @@ SP_TOOL_GROUPS=tasks,notes,sync
 SP_MODE=read-only
 ```
 
-Для `custom` нужен непустой список через запятую. Пробелы вокруг имён допустимы.
-Неизвестный профиль, неизвестная, пустая или повторная группа, а также
-`SP_TOOL_GROUPS` вне `custom` приводят к `CONFIG` до подключения.
+For `custom`, supply a nonempty comma-separated list. Spaces around names are allowed. An
+unknown profile, an unknown, empty or repeated group, or `SP_TOOL_GROUPS` outside `custom`
+causes `CONFIG` before connection.
 
-| Группа | Состав |
+| Group | Scope |
 |---|---|
-| `tasks` | Задачи, массовые операции, подготовка, перенос и отмена подготовленной задачи |
-| `subtasks` | Создание, перемещение, преобразование и видимость подзадач |
-| `planner` | Сегодня, календарь, планирование, сроки и напоминания |
-| `projects` | Проекты и Backlog |
-| `tags` | Теги и их назначение |
-| `notes` | Заметки |
-| `recurrence` | Правила повторения и генерация экземпляров |
-| `time_tracking` | Время, таймер, сессии, Worklog, статистика, метрики и фокус-сессии |
-| `habits` | Привычки и история |
-| `archive` | Архив задач и восстановление |
-| `sync` | Синхронизация, очередь, конфликты и диагностика |
-| `workspace` | Меню, доски, секции и вложения |
-| `settings` | Провайдеры, плагины и настройки задач |
+| `tasks` | Tasks, bulk operations, preparing, rebasing and canceling a draft task |
+| `subtasks` | Creating, moving, converting and showing or hiding subtasks |
+| `planner` | Today, calendar, scheduling, deadlines and reminders |
+| `projects` | Projects and backlog |
+| `tags` | Tags and assignments |
+| `notes` | Notes |
+| `recurrence` | Recurrence rules and occurrence generation |
+| `time_tracking` | Time, timer, sessions, worklog, statistics, metrics and focus sessions |
+| `habits` | Habits and history |
+| `archive` | Task archive and restoration |
+| `sync` | Synchronization, queue, conflicts and diagnostics |
+| `workspace` | Menus, boards, sections and attachments |
+| `settings` | Providers, plugins and task settings |
 
-[Точное распределение инструментов](../src/profiles.ts) применяется к `tools/list`
-и `tools/call`. Прямой вызов вне профиля возвращает `UNKNOWN_TOOL` до сети.
-Профиль ограничивает команды, а не поля данных. Для записи действуют `SP_MODE`,
-`SP_ALLOW_DESTRUCTIVE_OPERATIONS` и `SP_EXCLUSIVE_WRITER` по обычным правилам.
+The [tool-to-group mapping](../src/profiles.ts) applies to both `tools/list` and `tools/call`.
+A direct call outside the profile returns `UNKNOWN_TOOL` before network access. Profiles
+restrict commands, not data fields. The usual `SP_MODE`, `SP_ALLOW_DESTRUCTIVE_OPERATIONS` and
+`SP_EXCLUSIVE_WRITER` rules apply to writes.
 
-`sync_push` и `sync_now` с ID операции проверяют также сохранённую команду.
-В `minimal` при создании или подготовке задачи вызовите `list_projects`
-и проверьте все страницы (`offset`, `limit`, `total`). Ответ содержит
-ID, названия и флаги, включая архивные проекты. Используйте `projectId`
-единственного подходящего активного проекта. Если совпадения нет или
-одноимённых проектов несколько, запросите уточнение, не угадывайте ID.
-`get_project` и остальные команды `projects` возвращают `UNKNOWN_TOOL`
-даже с destructive и exclusive. `custom` не наследует это исключение.
-Размер `minimal` в RO/RW/D/X — 19/54/57/57.
+With an operation ID, `sync_push` and `sync_now` also check the stored command. In `minimal`,
+before creating or preparing a task call `list_projects` and check every page (`offset`,
+`limit`, `total`). The response includes IDs, names and flags, including archived projects.
+Use the `projectId` of the only matching active project. If there are no matches or several
+projects have the same name, ask for clarification. Never guess an ID. `get_project` and other
+`projects` commands return `UNKNOWN_TOOL` even with destructive and exclusive permissions.
+`custom` does not inherit this exception. `minimal` has 19/54/57/57 tools in RO/RW/D/X.
 
-Например, после `prepare_task` профиль только с `sync` видит очередь, но попытка
-отправить `create_task` вернёт `FORBIDDEN` и сохранит запись. Для повтора
-верните `tasks,sync` и используйте прежний ID. Для автоматической генерации
-следующего повтора при завершении задачи включите `recurrence` вместе с `tasks`:
-иначе завершение может быть подтверждено с частичным результатом.
+For example, after `prepare_task`, a profile containing only `sync` can see the queue but
+submitting `create_task` returns `FORBIDDEN` and keeps the entry. Restore `tasks,sync` and
+retry with the same ID. To automatically generate the next occurrence when a task is
+completed, enable `recurrence` along with `tasks`. Otherwise completion can be confirmed with
+only a partial result.
 
-`batch_*` и `duplicate_task` входят в `tasks` вместе с вызываемыми командами.
-Отдельная группа `subtasks` управляет операциями с иерархией. Обычные команды
-задач по-прежнему могут работать с ID подзадачи, если это разрешает сама команда.
+`batch_*` and `duplicate_task` belong to `tasks`, as do the commands they invoke. The separate
+`subtasks` group controls hierarchy operations. Ordinary task commands may still accept a
+subtask ID if the specific command permits it.
 
-## Примеры подключения
+## Connection examples
 
-Подставьте абсолютный путь к установленному пакету. Переменные подключения
-задайте в окружении клиента. Оба примера используют режим чтения.
+Replace the sample path with the absolute path to the installed package. Set the connection
+variables in the client’s environment. Both examples use read-only mode.
 
 **[OpenCode V2](https://opencode.ai/docs/mcp-servers)** — `opencode.json`:
 
@@ -131,5 +129,6 @@ mcp_servers:
       SP_TOOL_GROUPS: "tasks,time_tracking,sync"
 ```
 
-Проверка подключения: `opencode mcp list` или `hermes mcp test sp`.
-В обоих примерах доступны `sync_status` и `get_worklog`, а `list_notes` — только в первом.
+Check the connection with `/mcps` in OpenCode or `hermes mcp test sp` in Hermes. See the
+[client guide](clients.md) for CLI discovery limits. Both examples expose `sync_status` and
+`get_worklog`. Only the first exposes `list_notes`.

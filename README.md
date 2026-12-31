@@ -1,6 +1,6 @@
 # supersync-mcp
 
-[Русский](README.ru.md) · [Client setup](docs/clients.md) · [Tool reference](docs/tools-reference.md) · [Security](SECURITY.md)
+[Русский](README.ru.md) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Tool reference](docs/tools-reference.md) · [Security](SECURITY.md)
 
 `supersync-mcp` is an independent, local MCP server for people who use
 [Super Productivity](https://github.com/super-productivity/super-productivity).
@@ -23,7 +23,7 @@ with or supported by the Super Productivity team.
 
 See the [164 tools and examples](docs/tools-reference.md), [permissions and
 evidence per tool](docs/tool-matrix.md) and [machine-readable API](docs/release/public-api.md).
-Some reference and engineering documents are in Russian.
+The [documentation index](docs/README.md) links to both languages for every guide.
 
 ```mermaid
 flowchart LR
@@ -136,6 +136,8 @@ The server reads process environment variables at startup. It does not load
 
 Profiles restrict tool names, not which projects or fields a permitted tool
 can read. The server checks authorization independently of MCP hints.
+In `minimal`, use the read-only `list_projects` to resolve a project name
+to an ID. If more than one project matches, ask before writing.
 
 ## Before enabling writes
 
@@ -152,13 +154,39 @@ can read. The server checks authorization independently of MCP hints.
    Only then enable `SP_EXCLUSIVE_WRITER=true`. Preview with `dryRun: true`,
    review all affected IDs and days, and obtain explicit human approval.
    Reuse the same arguments without `dryRun` and supply the one-use
-   `confirmationId` within 120 seconds. Without exclusivity only preview is
-   available. Re-sending a queued cascade also requires exclusivity.
+    `confirmationId` within 120 seconds. Without exclusivity only preview is
+    available. Re-sending a queued cascade also requires exclusivity.
+
+Archiving affects historical days across **all** contexts. Pass the exact
+`sessionDays` from the preview. Restoring a task does not restore its sessions.
 
 The flag is **not a server lock**. A preview, confirmation and cursor check
 cannot prevent another client creating a child just before its parent is
 deleted. There is no server-side atomic rollback. On `CASCADE_CONFLICT`,
 stop writing, preserve the queue and inspect the journal.
+
+### Recovery and scheduling
+
+- `APPLIED_REFRESH` means the operation is in the journal: pull again.
+  `APPLIED_OUTBOX` confirms delivery but not local cleanup. Check directory
+  permissions and the queued `operationId`. Never create the item again.
+  Before its first submission a `prepare_task` draft can be rebased with
+  `rebase_prepared_task` and a fresh `expectedSeq` or discarded with
+  `cancel_prepared_task` and destructive permission. Submit it only via
+  `sync_push` or `sync_now` with the original ID. Batches of up to 20 support
+  `dryRun: true`. On `partial`, inspect `results`, `failedIndex` and the queue.
+- `start_timer` saves a local session. `stop_timer` records time on the
+  start date. Stop it before deleting the task or adding a child.
+  `cancel_timer` discards the session. For `detached` after restoring a
+  backup, [reconcile the time entry](docs/release/upgrade.md) before cancellation.
+- For a scheduled leaf task, `waitForCompletion: true` waits without moving the
+  recurrence calendar. `repeatFromCompletionDate: true` also shifts the reference
+  date. After `resume_recurrence`, complete the task in SP or via `complete_task`,
+  then explicitly call `generate_occurrence`. Completion and rule updates are
+  separate writes. [Reconcile an interrupted update](docs/testing.md#recurrence-after-completion)
+  before retrying with the latest `expectedSeq`.
+- Date ranges include both endpoints. Lists use `limit` 1–100 and zero-based
+  `offset`. Each call refreshes state; restart pagination if `seq` changes.
 
 ## Security and limits
 
@@ -177,9 +205,22 @@ stop writing, preserve the queue and inspect the journal.
   continuous, [supported journal](docs/research/operation-catalog.md).
   Unknown transitions stop replay. Writes use schema 4. `update_task_settings`
   and `reorder_boards` were validated **only in the local lab**.
+  Older snapshots migrate in memory. For `seq > 1` a server `snapshotVectorClock`
+  is required. See [legacy deltas](docs/security.md#legacy-deltas) for exceptions.
 - Agents can misinterpret a request even within their permissions. The
   [694/720 evaluation](docs/release/g8-assessment.md) applies only to the
   tested profiles, clients and model. Verify the outcome independently.
+
+## Diagnostics
+
+`get_server_status` checks journal position and quota. `list_restore_points`
+lists up to 100 full-state boundaries; it does not restore past states.
+For `START_FAILED` or `CONFIG` check environment, mode and TLS. For `AUTH`
+check the token; for `DECRYPT` check the password and payload. On `NETWORK`
+or `HTTP`, retry reads later. `GAP`, `ORDER`, `CLOCK`, `SCHEMA`, `UNSUPPORTED`,
+`SNAPSHOT`, `DELTA`, `REFERENCE` or `HIERARCHY` mean state could not be verified.
+`sync_pull` with `{"rebuild":true}` rereads the journal without changing the
+server. It cannot repair an incompatible journal. Never reset sync to bypass errors.
 
 See [diagnostics and exit codes](docs/release/diagnostics.md),
 [security reporting](SECURITY.md) and [support](SUPPORT.md).

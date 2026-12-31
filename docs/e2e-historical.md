@@ -1,77 +1,80 @@
-# История до восстановления ТЗ. Статусы не относятся к финальной проверке.
+# History before the original specification was recovered. These statuses are not the final results.
 
-# Приёмка E2E · восстановленная матрица
+[Русский](e2e-historical.ru.md) · [Documentation](README.md)
 
-Это **реконструкция**, не копия прежнего ТЗ. В ранних материалах не было
-исходной нумерованной таблицы. В [отчёте baseline](readiness-history.md#историческая-карта-до-восстановления-исходных-id)
-сохранились группы 01–02/04–05/07–09, 03, 06/10–12, 13–22,
-23–28/30, 29, 31–36, 37, 38, 39–40. **И** — однозначная привязка цели к номеру
-из отчёта, **Р** — распределение требований внутри группы восстановлено по [AGENTS](../AGENTS.md),
-[функциям](features.md), [архитектуре](architecture.md), [каталогу SP](research/operation-catalog.md),
-тестам и текущему заданию. **Д** — дополнительные проверки. Детализация шагов во всех
-строках новая. Нумерация не доказывает соответствие неизвестному оригиналу.
+# E2E acceptance · reconstructed matrix
 
-## Как читать доказательства
+This is a **reconstruction**, not the original specification. Early materials did not include
+its numbered table. The [baseline
+report](readiness-history.md#historical-map-before-the-original-ids-were-restored) preserved
+groups 01–02/04–05/07–09, 03, 06/10–12, 13–22, 23–28/30, 29, 31–36, 37, 38 and 39–40. **O**
+means the objective maps directly to a number in the report. **R** means its position in a
+group was reconstructed from [AGENTS](../AGENTS.md), [features](features.md),
+[architecture](architecture.md), the [SP catalog](research/operation-catalog.md), tests and
+current requirements. **A** marks additional checks. All detailed steps are new. The numbering
+does not prove equivalence to the missing original.
 
-**B** — [базовый Web](../scripts/browser.mjs), `npm run test:e2e -- "$sp"`,
-**X** — `--extended`. Оба используют изолированный Compose, E2EE, оригинальный
-SP 20.4.0, [отдельного автора](../test/roundtrip.mjs), [циклы SDK](../test/domains.mjs)
-и новый stdio после закрытия браузера. **L** — [лаборатория](../test/lab.test.ts),
-**C** — [защищённые облачные циклы](live.md), **A** — [реальные клиенты](clients.md),
-**P** — [чистая установка](../scripts/package.mjs). Инструкции: [testing](testing.md).
-Если явно не указано другое: старт с валидной базы, собственные сущности с уникальным
-префиксом, свежий expectedSeq, отдельное право D для разрушительных операций.
-Для записи проверяется подтверждённый переход, а не HTTP-код. PASS относится к
-заявленным критериям строки; не переносится на соседние инструменты или окружения.
-BLOCKED — неполное подтверждение; FAIL — воспроизводимое неустранённое расхождение.
+## How to read the evidence
 
-|ID/источник|Предусловие|Действие|Результат и инварианты|Как и чем проверено|Итог|
+**B** — [basic Web](../scripts/browser.mjs), `npm run test:e2e -- "$sp"`,
+**X** — `--extended`. Both use an isolated Compose, E2EE, original SP 20.4.0, [separate
+writer](../test/roundtrip.mjs), [SDK cycles](../test/domains.mjs) and new stdio after browser
+closure. **L** — [laboratory](../test/lab.test.ts),
+**C** — [protected cloud cycles](live.md), **A** — [real clients](clients.md),
+**P** — [clean install](../scripts/package.mjs). Instructions: [testing](testing.md). If not
+explicitly stated otherwise: start with a valid database, entity types with a unique prefix,
+fresh expectedSeq, separate D permission for destructive operations. For writes, a confirmed
+transition is verified, not the HTTP status code. PASS refers to the stated criteria in the
+line; it is not carried over to adjacent tools or environments. BLOCKED — incomplete
+confirmation; FAIL — reproducible, unresolvable discrepancy.
+
+|ID/source|Precondition|Action|Result and invariants|How and what verified|Conclusion|
 |---|---|---|---|---|---|
-|01 Р|Inbox|Создать задачу через SDK|Один новый ID, в проекте и активном списке|B taskCycle, C write-tasks|PASS|
-|02 Р|Открытый лист|Изменить заголовок, текст, оценку|ID и проект те же, поля совпадают|B taskCycle, C collections 275–276|PASS|
-|03 И|Задача создана MCP|Переименовать в SP|Новый MCP видит тот же ID и новое название|B и X WEB_ROUNDTRIP_OK, C web-roundtrip|PASS|
-|04 Р|Открытая задача|Завершить|isDone, одна запись, членство сохранено|B taskCycle, C write-tasks|PASS|
-|05 Р|Завершённая задача|Открыть снова|isDone=false без копии|B taskCycle, C write-tasks|PASS|
-|06 Р|Родитель в Inbox|Добавить, отделить и присоединить ребёнка|parentId и subTaskIds взаимны; в проекте только корень|X editing, C editing|PASS|
-|07 Р|Пустой проект|Создать и переименовать|Сохраняются ID и списки|B collections, C 272–273|PASS|
-|08 Р|Два проекта|Перенести лист туда и обратно|Ровно один проект владеет ID|B collections, C 277, 280|PASS|
-|09 Р|Собственный пустой проект, D|Архивировать, вернуть, завершить, открыть, удалить|Флаги и отсутствие проекта после очистки|B collections, C 291–295|PASS|
-|10 Р|Задача без даты|Today, будущий день, перестановка и снятие|Даты и порядок в planner, после снятия нет дублей|B domains, X planner, C planner|PASS|
-|11 Р|Открытый лист|Поставить/снять deadline, перенести время, изменить напоминание|Время и напоминание независимы от дедлайна|B collections, X editing, C 281–286 и editing|PASS|
-|12 Р|Backlog включён|Перенести в backlog и обратно|Раздельные списки, неизменный projectId|B collections, C 278–279|PASS|
-|13 Р|Собственный тег и задача|Переименовать тег, связать, отвязать и удалить|Двустороннее членство; нет осиротевшего ID|B и C domains|PASS|
-|14 Р|Проект, D|Создать, изменить, прочесть, удалить заметку|Текст, проект, noteIds и отсутствие после удаления|B noteCycle, A seq 2–4|PASS|
-|15 Р|Две заметки|Переместить, закрепить, снять, упорядочить|Проект и порядок соответствуют SP|B collections, X editing, C 288–290|PASS|
-|16 Р|Плановая задача|Создать ежедневную серию, изменить интервал|Связь с задачей, repeatEvery=3|B и C domains, get_recurrence|PASS|
-|17 Р|Серия, D|Продолжить, пропустить день, приостановить и удалить|День в исключениях, после удаления нет привязки|B и C domains|PASS|
-|18 Р|Два генератора, одно правило|Сгенерировать одно наступившее повторение одновременно|Одна задача и один курсор у всех клиентов|[L generatorRace](../test/races.ts) вчера→сегодня seq 3→5 и сегодня→завтра 5→7, два автора и холодный replay|PASS|
-|19 Р|Лист с тегом|Добавить минуту и запросить статистику|60000 мс за день, в сумме и по тегу|B и C domains, get_tag_stats|PASS|
-|20 Р|D, лист|Заменить, уменьшить, округлить время; запустить/остановить таймер|300000 мс после округления; сессия учтена единожды|X editing/timer, C editing/timer|PASS|
-|21 Р|Click-counter|Создать, переименовать, задать 2, +1, −1, удалить|История 3→2, штатные счётчики сохранены|B и C habits|PASS|
-|22 Р|Завершённый лист|Перенести в архив и вернуть|Ровно одна копия и 60000 мс|B и C domains, get_archived_task|PASS|
-|23 Р|Лист, D|Удалить с точным заголовком|Нет задачи и ID в проекте|B taskCycle и L повторное чтение|PASS|
-|24 Р|Две задачи, D|Предпросмотр и четыре пакетных действия|Preview без записи, затем две операции, корректный порядок|X и C flows|PASS|
-|25 Р|Обрыв на втором элементе|Прервать пакет, перезапустить и восстановить|Префикс учтён, ID тот же, хвост не запущен|L batch recovery через SDK|PASS|
-|26 Р|Два автора, общий seq|Удаление против переименования в обоих порядках|Отказ устаревшей записи, один победитель и связи|L delete/update, проверка второго клиента с нуля|PASS|
-|27 Р|Тот же seq, тег|Удаление против назначения тега в обоих порядках|Нет висячих ссылок, старый POST отклонён|L delete/add_tag_to_task|PASS|
-|28 Р|Два независимых автора|Движение дерева против правки потомка|Ни потери правки, ни дублирования, оба клиента сходятся|[L treeRace](../test/races.ts), оба порядка приёма, + холодный replay|PASS|
-|29 И|Неопределённый ответ POST|Оборвать POST и контрольный GET, восстановить|Оригинальный ID, без повтора бизнес-действия|L restart и повторное чтение|PASS|
-|30 Р|Неподанная задача, второй автор|Сдвинуть журнал, sync_push, rebase и отправка|До rebase отказ, ID задачи и записи сохранены|X и C flows|PASS|
-|31 Р|Закрытый браузер|Запустить новый процесс stdio|Совпадает последний seq восстановленного журнала|B 94, X 60 MATCH_COLD_STDIO|PASS|
-|32 Р|Неверный токен стенда|Загрузить журнал|AUTH, нет состояния в ответе|L подключение к реальному серверу|PASS|
-|33 Р|Неверный пароль|Расшифровать снимок|DECRYPT, нет открытых данных|L второй ключ|PASS|
-|34 Р|Режим RO|Вызвать запись напрямую|Нет регистрации и POST|SDK permissions и L, A discovery|PASS|
-|35 Р|RW без D|Удалить прямым вызовом|FORBIDDEN, журнал не меняется|L restricted и SDK permissions|PASS|
-|36 Р|Устаревший expectedSeq|Попытаться перезаписать заметку|CONFLICT, текст неизменен|A оба клиента, seq 2|PASS|
-|37 И|Чистый каталог|Установить tgz, вызвать сервер|Схемы доступны, стенд проходит без исходников сервера|P RUN_SP_LAB=1|PASS|
-|38 Р|Изолированные профили|Инициализация, discovery, чтение, запись, ошибка, рестарт|У обоих клиентов совпадает жизненный цикл заметок|A 4/4|PASS|
-|39 Р|Два оригинальных SP и MCP|Конкурентные правки, синхронизация, холодное чтение|Все три состояния, связи и часы согласованы|[multi-web](multi-web.md) seq 4→9→10, 19 000 мс, Web A/B/C и перезапуск stdio|PASS|
-|40 Р|Выделенное облако с маркером|Пройти collections и сверить базу|Удалены только объекты запуска, сохранены контролируемые данные|C seq 272–295, независимое меню 285, LIVE_DOMAINS_OK|PASS|
-|41 Д|Старая задача с минутой|Проверить переход young → old|ID только в old, время и метки совпадают|B ARCHIVE_DB_MATCH 33, IndexedDB|PASS|
-|42 Д|Снимок v1|Применить v3, прочитать REPAIR v4|Настройки перенесены, холодное состояние совпало|L, B counter-value 29|PASS|
-|43 Д|Новый корень с pending|Восстановить без потери или повторного POST|Исходная очередь и доказанный результат|L два варианта REPAIR до seq 3, [отказы](../test/recovery.test.ts) при усечении и подмене|PASS|
-|44 Д|Активный таймер|Удаление, пакетный preview, создание ребёнка|Сессия остаётся доступной, seq прежний|L и X timer|PASS|
-|45 Д|Два тега и проекта|Перестановка плоского меню|Порядок совпадает в store и MCP|X menus, C menus|PASS|
-|46 Д|100/1000/10000 задач|Первый pull, delta, rebuild и запросы|Совпадают объём и результаты чтения|[Стенд](../test/performance.test.ts), 3 размера|PASS|
-|47 Д|Один архивный лист старше года с заметкой|Сжать архив через NgRx SP|Исчезла только заметка, сохранены связи, 60 000 мс и метки flush|[Web, IndexedDB и cold replay](research/archive-compress.md), seq 46|PASS|
-|48 Д|Две месячные серии с 31 января, годовая с 29 февраля|Создать восемь экземпляров и повторить каждый вызов|28/29 февраля, возврат к 31 марта и 29 февраля 2036, без дублей|[Локальный Web](testing.md#календарные-границы) seq 57|PASS|
+|01 R|Inbox|Create task via SDK|One new ID, in project and active list|B taskCycle, C write-tasks|PASS|
+|02 R|Open leaf|Modify title, text, estimate|ID and project are the same, fields match|B taskCycle, C collections 275–276|PASS|
+|03 O|Task created in MCP|Renamed in SP|New MCP sees the same ID and new name|B and X WEB_ROUNDTRIP_OK, C web-roundtrip|PASS|
+|04 R|Open task|Complete|isDone, one entry, membership preserved|B taskCycle, C write-tasks|PASS|
+|05 R|Completed task|Open again|isDone=false without copy|B taskCycle, C write-tasks|PASS|
+|06 R|Parent in Inbox|Add, detach, and attach child|parentId and subTaskIds are mutual; in a project there is only a root|X editing, C editing|PASS|
+|07 R|Empty project|Create and rename|IDs and lists are preserved|B collections, C 272–273|PASS|
+|08 R|Two projects|Move a leaf task there and back|Exactly one project owns the ID|B collections, C 277, 280|PASS|
+|09 R|Own empty project, D|Archive, return, complete, open, delete|Flags and absence of project after cleanup|B collections, C 291–295|PASS|
+|10 R|Task without date|Today, future day, move and removal|Dates and order in planner, after removal no duplicates|B domains, X planner, C planner|PASS|
+|11 R|Open task list|Set/Remove deadline, move time, change reminder|Time and reminder are independent of deadline|B collections, X editing, C 281–286 and editing|PASS|
+|12 R|Backlog enabled|Move to backlog and back|Separate lists, unchanged projectId|B collections, C 278–279|PASS|
+|13 R|Own tag and task|Rename tag, link, unlink, and delete|Bidirectional membership; no orphaned ID|B and C domains|PASS|
+|14 R|Project, D|Create, edit, read, delete note|Text, project, noteIds and absence after deletion|B noteCycle, A seq 2–4|PASS|
+|15 R|Two notes|Move, pin, unpin, order|Project and order match SP|B collections, X editing, C 288–290|PASS|
+|16 R|Planned task|Create a daily series, change the interval|Link to task, repeatEvery=3|B and C domains, get_recurrence|PASS|
+|17 R|Series, D|Continue, skip day, pause and delete|Day in exceptions, after deletion no association|B and C domains|PASS|
+|18 R|Two generators, one rule|Generate one occurring recurrence simultaneously|One task and one cursor across all clients|[L generatorRace](../test/races.ts) yesterday→today seq 3→5 and today→tomorrow 5→7, two writers and cold replay|PASS|
+|19 R|Leaf task with tag|Add a minute and request statistics|60000 ms per day, total and by tag|B and C domains, get_tag_stats|PASS|
+|20 R|D, leaf|Replace, reduce, round time; start/stop timer|300000 ms after rounding; session counted once|X editing/timer, C editing/timer|PASS|
+|21 R|Click-counter|Create, rename, set to 2, +1, −1, delete|History 3→2, built-in counters preserved|B and C habits|PASS|
+|22 R|Completed leaf task|Move to archive and return|Exactly one copy and 60000 ms|B and C domains, get_archived_task|PASS|
+|23 R|Leaf, D|Delete with exact title|No task and ID in project|B taskCycle and L retry read|PASS|
+|24 R|Two tasks, D|Preview and four batch actions|Preview without recording, then two operations, correct order|X and C flows|PASS|
+|25 R|Break on second element|Interrupt batch, restart and resume|Prefix accounted for, ID same, tail not started|L batch recovery via SDK|PASS|
+|26 R|Two writers, shared seq|Deletion vs. renaming in both orders|Rejection of stale entry, one winner and relationships|L delete/update, zero-check of second client|PASS|
+|27 R|Same seq, tag|Deletion against tag assignment in both orders|No dangling references, old POST rejected|L delete/add_tag_to_task|PASS|
+|28 R|Two independent writers|Tree movement against child edit|No edit loss, no duplication, both clients converge|[L treeRace](../test/races.ts), both order of reception, + cold replay|PASS|
+|29 O|Undefined POST response|Abort POST and control GET, restore|Original ID, without repeating business action|L restart and re-read|PASS|
+|30 R|Unsent task, second writer|Shift journal, sync_push, rebase and delivery|Rejection before rebase, task ID and entry preserved|X and C flows|PASS|
+|31 R|Closed browser|Start new stdio process|Matches the last seq of restored journal|B 94, X 60 MATCH_COLD_STDIO|PASS|
+|32 R|Invalid lab token|Load journal|AUTH, no state in response|L connection to real server|PASS|
+|33 R|Incorrect password|Decrypt snapshot|DECRYPT, no open data|L second key|PASS|
+|34 R|RO Mode|Direct write invocation|No registration and POST|SDK permissions and L, A discovery|PASS|
+|35 R|RW without D|Remove by direct call|FORBIDDEN, journal is not modified|L restricted and SDK permissions|PASS|
+|36 R|Outdated expectedSeq|Attempt to overwrite note|CONFLICT, text unchanged|A on both clients, seq 2|PASS|
+|37 O|Clean directory|Install tgz, call server|Schemas available, test harness passes without server sources|P RUN_SP_LAB=1|PASS|
+|38 R|Isolated profiles|Initialization, discovery, reading, writing, error, restart|Both clients have the same note lifecycle|A 4/4|PASS|
+|39 R|Two original SP and MCP|Competing edits, synchronization, cold read|All three states, relationships and clocks are synchronized|[multi-web](multi-web.md) seq 4→9→10, 19 000 ms, Web A/B/C and stdio restart|PASS|
+|40 R|Cloud with marker|Iterate through collections and verify the database|Only launch objects are removed; controlled data is preserved|C seq 272–295, independent menu 285, LIVE_DOMAINS_OK|PASS|
+|41 A|Old task with a minute|Verify transition young → old|ID is only in old, time and labels match|B ARCHIVE_DB_MATCH 33, IndexedDB|PASS|
+|42 A|Snapshot v1|Apply v3, read REPAIR v4|Settings migrated, cold state matched|L, B counter-value 29|PASS|
+|43 A|New root with pending|Restore without loss or repeated POST|Original queue and verified result|L two REPAIR variants up to seq 3, [rejections](../test/recovery.test.ts) on truncation and substitution|PASS|
+|44 A|Active timer|Deletion, batch preview, child creation|Session remains available, seq remains unchanged|L and X timer|PASS|
+|45 A|Two tags and projects|Reordering flat menu|Order matches in store and MCP|X menus, C menus|PASS|
+|46 A|100/1000/10000 tasks|First pull, delta, rebuild, and queries|Matched volume and read results|[Test harness](../test/performance.test.ts), 3 sizes|PASS|
+|47 A|One archived leaf task older than a year with a note|Compress archive via NgRx SP|Note disappeared, relationships preserved, 60 000 ms and labels flush|[Web, IndexedDB and cold replay](research/archive-compress.md), seq 46|PASS|
+|48 A|Two monthly series from January 31, annual series from February 29|Create eight instances and repeat each call|February 28/29, return to March 31 and February 29, 2036, without duplicates|[Local Web](testing.md#calendar-boundaries) seq 57|PASS|

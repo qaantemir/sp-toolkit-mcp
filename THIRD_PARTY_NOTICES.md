@@ -1,5 +1,7 @@
 # Third-party notices
 
+[Русский](THIRD_PARTY_NOTICES.ru.md) · [Documentation](docs/README.md)
+
 The project [MIT license](LICENSE) covers original source, documentation and
 synthetic fixtures. Retain the following notices when redistributing the code
 or the compiled package.

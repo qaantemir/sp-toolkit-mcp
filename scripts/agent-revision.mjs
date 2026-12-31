@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 
 // Pin the harness separately from the package under test.
 export function evaluationRevision() {
-  const files = ['package-lock.json', 'docs/release/agent-evaluation.md', 'docs/release/tools.json',
+  const files = ['package-lock.json', 'docs/release/agent-evaluation.ru.md', 'docs/release/tools.json',
     'test/examples.ts', 'test/roundtrip.mjs', 'test/agent-journeys.mjs', 'scripts/browser.mjs', 'scripts/cloud-browser.mjs',
     'scripts/mcp.mjs', 'src/outbox.ts', 'vendor/reducers.js', 'vendor/encryption.ts',
     ...readdirSync('scripts').filter(name => /^agent-.*\.(mjs|py)$/.test(name)).map(name => `scripts/${name}`)];

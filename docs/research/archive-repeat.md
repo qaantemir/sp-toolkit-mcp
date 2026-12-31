@@ -1,166 +1,172 @@
-# Архив и правила повторения: требования к записи и replay
+# Archives and recurrence rules: write and replay requirements
 
-Сверено с [Super Productivity, `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`](https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app).
-Пути ниже относительно `src/app`. Для архива приведены границы реализации и
-локальные проверки. В [каталоге](operation-catalog.md) совпадение имени
-обработчика не доказывает совместимость всего сценария.
+[Русский](archive-repeat.ru.md) · [Documentation](../README.md)
 
-## Контракт
+Verified against [Super Productivity,
+`6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`](https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app).
+Paths below are relative to `src/app`. For the archive, implementation boundaries and local
+checks are provided. In [the catalog](operation-catalog.md), matching handler names do not
+prove full scenario compatibility.
+
+## Contract
 
 | `actionType` | `entityType` / `opType` / `entityId` | `actionPayload` |
 |---|---|---|
-| `[Task Shared] moveToArchive` | `TASK` / `UPD` / первый корень | `{tasks: TaskWithSubTasks[]}` |
+| `[Task Shared] moveToArchive` | `TASK` / `UPD` / first root | `{tasks: TaskWithSubTasks[]}` |
 | `[Task Shared] restoreTask` | `TASK` / `UPD` / `task.id` | `{task, subTasks: Task[], restoreToToday?: {today, startOfNextDayDiffMs}}` |
-| `[Archive] Flush Young to Old` | `ALL` / `BATCH` / нет | `{timestamp}` |
-| `[Archive] Compress Archive` | `ALL` / `BATCH` / нет | `{timestamp, oneYearAgoTimestamp}` |
+| `[Archive] Flush Young to Old` | `ALL` / `BATCH` / none | `{timestamp}` |
+| `[Archive] Compress Archive` | `ALL` / `BATCH` / none | `{timestamp, oneYearAgoTimestamp}` |
 | `[TaskRepeatCfg][Task] Add TaskRepeatCfg to Task` | `TASK_REPEAT_CFG` / `CRT` / `taskRepeatCfg.id` | `{taskId, taskRepeatCfg, startTime?: string, remindAt?: string}` |
 | `[Task Shared] deleteTaskRepeatCfg` | `TASK_REPEAT_CFG` / `DEL` / `taskRepeatCfgId` | `{taskRepeatCfgId}` |
 
-Источники: [shared actions](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/task-shared.actions.ts#L204-L263)
-и строки 47–85, 600–609; [repeat actions](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/task-repeat-cfg/store/task-repeat-cfg.actions.ts#L8-L25).
-Для archive даже один корень — `isBulk: true` в meta. По
+Sources: [shared
+actions](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/task-shared.actions.ts#L204-L263)
+and lines 47–85, 600–609; [repeat
+actions](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/task-repeat-cfg/store/task-repeat-cfg.actions.ts#L8-L25).
+For archive, even one root — `isBulk: true` in meta. According to
 [`collectArchivedTaskEntityIds`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/task-shared.actions.ts#L46-L86)
-и [захвату операции](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L297-L346)
-`entityId` — первый корень, `entityIds` — сначала корни, затем дети без дублей.
-Restore — одиночный UPD с ID корня, не `restoreDeletedTask`. В обоих случаях
-`entityChanges: []`. В [реализации](../../src/archive.ts) один корень, до 999
-детей, обязательный полный список ID для переноса дерева. Старые операции без
-ID детей и массовый перенос нескольких корней отклоняются: неполный список
-не защищает от конкурентной правки ребёнка. Для `ALL` ID не указываются.
+and [operation
+capture](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/capture/operation-log.effects.ts#L297-L346)
+`entityId` — the first root, `entityIds` — first the roots, then children without duplicates.
+Restore — a single UPD with the root ID, not `restoreDeletedTask`. In both cases
+`entityChanges: []`. In [implementation](../../src/archive.ts) one root, up to 999 children,
+mandatory full list of IDs for tree transfer. Old operations without child IDs and bulk
+transfers of multiple roots are rejected: an incomplete list does not protect against
+concurrent child edits. For `ALL` IDs are not specified.
 
-## Перемещение и восстановление
+## Archiving and restoring tasks
 
-1. `archive_task` и `restore_task` принимают ID корня. Из полного состояния
-   собираются снимки в порядке `subTaskIds`, включая `subTasks: []` для листа
-   при переносе. Проверяются обратные `parentId`, общий проект, уникальность
-   ID между active/young/old, суммы по дням и итог каждой задачи. Требуется
-   завершённый корень с `doneOn`; дети могут быть открыты. Вся группа
-   должна находиться в одном срезе. Маркер в любой из задач блокирует запись.
-   При replay сравниваются все поля снимков, кроме валидных `modified`:
-   NgRx выставляет их локально. В результате остаются метки отправителя.
-   Очищенные в NgRx поля со значением `undefined` не входят в снимок, как и
-   при передаче через JSON. Действующее расписание по-прежнему блокирует перенос.
-2. `features/tasks/store/task.reducer.ts:645` и `root-store/meta/task-shared-meta-reducers/`
-   (`task-shared-lifecycle.reducer.ts:38–55`, `section-shared.reducer.ts:396–443`)
-   удаляют активные задачи и чистят ссылки во всех проектах, тегах и секциях.
+1. `archive_task` and `restore_task` take the root ID. Snapshots are collected from the full
+   state in the order of `subTaskIds`, including `subTasks: []` for a leaf task during move.
+   Reverse `parentId` checks, project consistency, uniqueness of IDs across active/young/old,
+   daily sums, and total per task are performed. The root must be fully completed with
+   `doneOn`; child tasks may be open. The entire group must reside in one state slice. A
+   marker in any task blocks writing. During replay, all snapshot fields are compared except
+   valid `modified`: NgRx sets them locally. The result retains the sender’s timestamps.
+   Cleaned fields with value `undefined` in NgRx are not included in the snapshot, as in JSON
+   transmission. The active schedule still blocks moves.
+2. `features/tasks/store/task.reducer.ts:645` and `root-store/meta/task-shared-meta-reducers/`
+   (`task-shared-lifecycle.reducer.ts:38–55`, `section-shared.reducer.ts:396–443`) remove
+   active tasks and clean up references across all projects, tags, and sections.
    [Lifecycle](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/root-store/meta/task-shared-meta-reducers/task-shared-lifecycle.reducer.ts#L38-L228)
-   учитывает даже детей с обратной ссылкой, отсутствующих в payload. Поэтому
-   рассогласованное дерево, чужие ссылки, текущий таймер, членство в секции,
-   планировщике или Today, расписание, напоминания, дедлайны, привязки к
-   повтору, интеграции и непустые вложения блокируют операцию. Поддержаны
-   обычные теги с двусторонними ссылками, заметки, приоритеты, оценки и
-   `timeSpentOnDay`. Повторно складывать время детей с родительским нельзя.
+   takes into account even children with reverse references that are missing from the payload.
+   Therefore, inconsistent trees, foreign references, current timer, section membership,
+   scheduler or Today, schedule, reminders, deadlines, recurrence bindings, integrations, and
+   non-empty attachments block the operation. Bidirectional tag links, notes, priorities,
+   ratings, and `timeSpentOnDay` are supported. Re-aggregating child time with parent is not
+   possible.
 3. [ArchiveOperationHandler](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L251-L281):
-   [локальный SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task-archive-orchestrator.service.ts#L112-L130)
-   пишет архив до dispatch; при remote после reducers всего пакета
-   отбрасывает уже отсутствующие теги и вызывает `writeTasksToArchiveForRemoteSync`.
-   В MCP отсутствующий тег или конфликтующая правка связей блокирует replay.
+   [local
+   SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/task-archive-orchestrator.service.ts#L112-L130)
+   writes the archive before dispatch; on remote, after reducers, the entire batch discards
+   already missing tags and calls `writeTasksToArchiveForRemoteSync`. In MCP, a missing tag or
+   conflicting edit of relationships blocks replay.
    [ArchiveService](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/archive.service.ts#L327-L378)
-   разворачивает дерево, заменяет записи young и перераспределяет **общий**
-   `timeTracking` по логическому дню через `sortTimeTrackingDataToArchiveYoung`.
-   Принимаем только пустой активный `timeTracking: {project:{}, tag:{}}`:
-   день получателя не передаётся. Это не ограничение на время самих задач.
+   expands the tree, replaces young entries, and redistributes the **shared** `timeTracking`
+   by logical day through `sortTimeTrackingDataToArchiveYoung`. Only empty active
+   `timeTracking: {project:{}, tag:{}}` is accepted: the receiver's day is not transmitted.
+   This is not a restriction on task times.
    [`flattenTasks`](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/store/task.selectors.ts#L60-L77)
-   оставляет вложенные снимки у родителя и создаёт отдельные строки детей с
-   `subTasks: []`. ID молодого архива сортируются. Строки 27–65 сервиса:
-   `_hideSubTasksMode` очищается, открытый ребёнок остаётся открытым без
-   `doneOn`, завершённый без метки получает `doneOn` родителя.
-4. Restore удаляет из архива `[task.id, ...task.subTaskIds]`, а не ID из
-   отдельного `subTasks`. Источник детей — отдельные сущности молодого или
-   старого архива. Корень открывается без `doneOn` в конце `project.taskIds`,
-   даже при переносе из backlog. Теги получают ID корня и детей в порядке
-   дерева, без изменения порядка остальных задач. Архивные сессии остаются
-   в архиве. В отличие от SP, при удалённом или неактивном проекте, устаревших
-   тегах или уже активном корне операция отклоняется. MCP отправляет вариант
-   без Today. Для входящего [восстановления из Web](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/restore-archived-task.service.ts#L71-L88)
-   требуется совпадение `task.dueDay` с `restoreToToday.today`. Оригинальный
-   scheduling reducer ставит в начало Today только корень.
+   preserves nested snapshots at the parent and creates separate rows for children with
+   `subTasks: []`. IDs of young archive entries are sorted. Lines 27–65 of the service:
+   `_hideSubTasksMode` is cleared, an open child remains open without `doneOn`, a completed
+   one without a tag receives `doneOn` from the parent.
+4. Restore removes from the archive `[task.id, ...task.subTaskIds]`, not individual `subTasks`
+   IDs. The source of children comes from separate entities of the young or old archive. The
+   root is opened without `doneOn` at the end of `project.taskIds`, even when moved from
+   backlog. Tags receive the root and child IDs in tree order, without altering the order of
+   other tasks. Archive sessions remain in the archive. Unlike SP, if a project is deleted or
+   inactive, outdated tags, or an already active root are present, the operation is rejected.
+   MCP sends a variant without Today. For incoming [restoration from
+   Web](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/tasks/restore-archived-task.service.ts#L71-L88),
+   there must be a match between `task.dueDay` and `restoreToToday.today`. The original
+   scheduling reducer places the root at the beginning of Today.
 
-## Перенос между архивами и сжатие
+## Moving tasks between archives and compressing them
 
-Оба [действия](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/store/archive.actions.ts#L29-L60)
-поддержаны только для входящего журнала. [Обработчик SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L359-L416)
-выполняет flush по `timestamp` события: строго старше 21 дня, дети вместе
-с родителем, перенос всех сессий, обновление `lastTimeTrackingFlush` в обоих
-архивах. MCP не запускает flush по собственным часам.
+Both
+[actions](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/store/archive.actions.ts#L29-L60)
+are supported only for the incoming journal. The [SP
+Handler](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/op-log/apply/archive-operation-handler.service.ts#L359-L416)
+performs a flush based on the `timestamp` event: strictly older than 21 days, children
+together with the parent, migration of all sessions, update of `lastTimeTrackingFlush` in both
+archives. MCP does not trigger a flush based on its own clock.
 
-При [сжатии](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/archive-compression.service.ts#L79-L185)
-удаляются отдельные дочерние сущности **любого возраста** и очищаются
-`subTaskIds`. Родительское время уже включает их вклад. Вложенный кеш
-`subTasks` upstream оставляет: он не является источником детей при восстановлении.
-Общие суммы родителей сохраняются, но детализация по детям и их тегам теряется.
-Worklog MCP считает только листья: если у родителя было собственное время
-сверх суммы детей, после сжатия оно тоже попадёт в статистику проекта.
-Только для `(doneOn || 0) < oneYearAgoTimestamp` удаляются непустые `notes`,
-`issueProviderId`, `issueWasUpdated`, `issueLastUpdated`, `issueAttachmentNr`,
-`issuePoints` и `issueTimeTracked`. `issueId`, `issueType`, `issueLastSyncedValues`,
-порядок корней, сессии и метки архива сохраняются. Используется присланный порог
-(в [диалоге SP](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/dialog-archive-compression/dialog-archive-compression.component.ts#L98-L105)
-это `timestamp − 365 дней`). До публикации обоих срезов проверяются связи
-и покрытие времени детей родительскими суммами на каждый день. Для запуска
-необратимого сжатия используйте диалог оригинального SP.
+When
+[compressing](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/archive-compression.service.ts#L79-L185),
+individual child entities of **any age** are removed and `subTaskIds` are cleared. The
+parent's time already includes their contribution. The upstream nested cache `subTasks` is
+left untouched: it is not a source of children during recovery. Parental totals are preserved,
+but detail regarding children and their tags is lost. Worklog MCP only considers leaf tasks:
+if a parent had its own time exceeding the sum of its children's times, after compression,
+that time will still be included in the project statistics. Only for
+`(doneOn || 0) < oneYearAgoTimestamp` are non-empty `notes`, `issueProviderId`,
+`issueWasUpdated`, `issueLastUpdated`, `issueAttachmentNr`, `issuePoints`, and
+`issueTimeTracked` fields removed. `issueId`, `issueType`, `issueLastSyncedValues`, root
+order, sessions, and archive labels are preserved. The provided threshold is used (in the [SP
+dialog](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/archive/dialog-archive-compression/dialog-archive-compression.component.ts#L98-L105)
+this is `timestamp − 365 days`). Before publishing both state slices, relationships and time
+coverage of children by parent totals are verified on a daily basis. To initiate irreversible
+compression, use the original SP dialog.
 
-## Проверки архива
+## Archive Verification
 
-`node_modules/.bin/vitest run test/archive.test.ts`: 12/12. В том числе
-создание двух детей и запись 1000 + 2000 мс через команды и reducers,
-перенос и возврат 3000 мс, снятие расписания ребёнка до переноса;
-три ребёнка с разными статусами и общими тегами,
-оба архива, Today, повтор сжатия, подмена снимков, разделённое дерево,
-недоучёт времени и отказ без частичных изменений.
+`node_modules/.bin/vitest run test/archive.test.ts`: 12/12. Among other things: creation of
+two children and recording 1000 + 2000 ms via commands and reducers, move and return of 3000
+ms, schedule removal of a child prior to move; three children with different statuses and
+shared tags, both archives, Today, compressed recurrence, snapshot replacement, split tree,
+time undercounting, and rejection without partial changes.
 
-Дополнительно на синтетическом `family()` с корнем в backlog в памяти Node
-сопоставлены JSON-состояния с телами `handleMoveToArchive`, `handleRestoreTask`,
-`flattenTasks`, `mapTasksToArchiveFormat`, `replaceTasksInArchive` и
-`_compressArchiveData` из зафиксированного SHA, с адаптерами NgRx из vendor.
-Срезы задач, проекта, тегов и молодого архива совпали. Эта локальная сверка
-не проверяет доставку SuperSync, пакетные гонки и IndexedDB независимого Web.
+Additionally, on the synthetic `family()` with root in memory Node backlog, JSON states of the
+bodies `handleMoveToArchive`, `handleRestoreTask`, `flattenTasks`, `mapTasksToArchiveFormat`,
+`replaceTasksInArchive`, and `_compressArchiveData` fixed by SHA are matched with NgRx
+adapters from vendor. State slices of tasks, projects, tags, and the new archive align. This
+local verification does not check SuperSync delivery, batch races, and independent Web
+IndexedDB.
 
-## Правило повторения
+## Recurrence Rule
 
-- `features/task-repeat-cfg/task-repeat-cfg.service.ts:96–129` создаёт новый
-  nanoid и передаёт проект и полное правило. Проверять отсутствие правила
-  у задачи, уникальность ID, проект, теги и допустимость календаря.
-  `store/task-repeat-cfg.reducer.ts:71–79` добавляет правило, а
-  `features/tasks/store/task.reducer.ts:657` связывает задачу через `repeatCfgId`.
-- [Локальные эффекты](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/task-repeat-cfg/store/task-repeat-cfg.effects.ts#L89-L310)
-  не запускаются от удалённого CRT. Отправитель должен рассчитать первый
-  экземпляр, обновить `subTaskTemplates`, `lastTaskCreationDay`, `lastTaskCreation`,
-  согласовать `created`, дедлайн и планирование. Для валидных `startTime` и
-  `remindAt` использовать `scheduleTaskWithTime` без второго `dueDay`.
-  При отсутствии допустимого дня до конца периода сохранить дату задачи.
-  Сверить последовательность дополнительных UPD с журналом клиента; принимать
-  их при replay без повторной генерации. После частичного успеха перечитать
-  журнал по исходным ID, не повторять CRT. Проверить два генератора, DST,
-  исключения и перезапуск на границе дня.
-- Удалять через **shared** DEL. `task-repeat-cfg-shared.reducer.ts:16–51`
-  очищает `repeatCfgId` у всех активных экземпляров; handler:464–473 вызывает
-  `features/archive/task-archive.service.ts:480–504` для архивных без нового
-  dispatch. Проверить сохранность самих задач и отсутствие ссылок во всех
-  трёх хранилищах. `[TaskRepeatCfg] Delete TaskRepeatCfg` с `{id}` и bulk
-  `{ids}` удаляют записи адаптера без этого полного каскада; не использовать
-  для очистки и не подменять ими shared DEL.
+- `features/task-repeat-cfg/task-repeat-cfg.service.ts:96–129` generates a new nanoid and
+  passes the project and full recurrence rule. Verifies the absence of the rule in the task,
+  uniqueness of ID, project, tags, and calendar validity.
+  `store/task-repeat-cfg.reducer.ts:71–79` adds the rule, and
+  `features/tasks/store/task.reducer.ts:657` links the task via `repeatCfgId`.
+- [Local
+  effects](https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/src/app/features/task-repeat-cfg/store/task-repeat-cfg.effects.ts#L89-L310)
+  are not triggered by remote CRT. The sender must calculate the first instance, update
+  `subTaskTemplates`, `lastTaskCreationDay`, `lastTaskCreation`, synchronize `created`,
+  deadline, and scheduling. For valid `startTime` and `remindAt` values, use
+  `scheduleTaskWithTime` without the second `dueDay`. If no valid day until the end of the
+  period exists, preserve the task date. Verify the sequence of additional UPD with the
+  client's journal; accept them during replay without re-generation. After partial success,
+  re-read the journal by original IDs and do not repeat CRT. Check both generators, DST,
+  exceptions, and restart at day boundaries.
+- Delete via **shared** DEL. `task-repeat-cfg-shared.reducer.ts:16–51` clears the
+  `repeatCfgId` from all active instances; handler:464–473 calls
+  `features/archive/task-archive.service.ts:480–504` for archived entries without a new
+  dispatch. Verify preservation of tasks themselves and absence of references across all three
+  stores. `[TaskRepeatCfg] Delete TaskRepeatCfg` with `{id}` and bulk `{ids}` removes adapter
+  records without this full cascade; do not use for cleanup and do not substitute shared DEL
+  in place of it.
 
-## Синтетическая проверка и очистка (план, не выполнялась)
+## Synthetic verification and cleanup (plan, not executed)
 
-1. Изолированная локальная лаборатория, два профиля SP и MCP. Зафиксировать
-   логический день, исходный seq, состав сущностей, порядок списков и время.
-   Для первого прогона исключить перенос чужой истории: пустой исторический
-   `timeTracking`. Префикс UUID запуска, реестр возвращённых ID и ID операций.
-2. Создать два независимых корня без интеграций, таймера и напоминаний.
-   A завершить с известным `doneOn`, архивировать и восстановить без Today.
-   B создать и запланировать сегодня, добавить приостановленное дневное правило
-   без времени и детей; проверить якорь и отсутствие лишнего экземпляра.
-   Отдельно в одноразовой локальной базе проверить дерево, старый архив,
-   историческое время и DEL при активных и архивных ссылках.
-3. Повторить в обе стороны SP ↔ MCP. После каждого шага сверить принятие,
-   журнал, независимое состояние SP после эффектов и холодный replay.
-   Проверить дубликат, потерю ответа, конкурентного ребёнка, чужую ссылку,
-   неверный `entityId` и запрет записи без разрешений.
-4. Для очистки повторно прочитать состояние и проверить весь каскад по реестру.
-   Только в `read-write` с `SP_ALLOW_DESTRUCTIVE_OPERATIONS` удалить своё
-   правило shared DEL, проверить отвязку, восстановить оставшиеся архивные
-   корни и удалить свои задачи штатным клиентом. Сверить отсутствие ID и
-   ссылок, порядок остальных задач и суммы времени. При неизвестной связи
-   остановить очистку затронутого набора и записать остатки. Не удалять по
-   префиксу, не сбрасывать журнал и не заменять снимок.
+1. Isolated local laboratory, two SP and MCP profiles. Fix logical day, original seq, entity
+   composition, list order, and time. For the first run, exclude moving foreign history: empty
+   historical `timeTracking`. Launch prefix UUID, registry of returned IDs, and operation IDs.
+2. Create two independent roots without integrations, timer, or reminders. A complete with a
+   known `doneOn`, archive and restore without Today. B create and schedule today, add a
+   paused daily rule without time and children; verify the anchor and absence of redundant
+   instances. Separately in a one-time local database, verify the tree, old archive,
+   historical time, and DEL during active and archived references.
+3. Perform bidirectional synchronization between SP ↔ MCP. After each step, verify acceptance,
+   journal, independent state of SP after effects, and cold replay. Check for duplicates,
+   response loss, concurrent child, foreign reference, incorrect `entityId`, and denial of
+   write without permissions.
+4. To clear the state, re-read the state and verify the entire cascade according to the
+   registry. Only in `read-write` mode with `SP_ALLOW_DESTRUCTIVE_OPERATIONS` remove your
+   shared DEL rule, verify disconnection, restore remaining archived roots, and remove your
+   tasks via the standard client. Verify the absence of IDs and references, the order of
+   remaining tasks, and the total time. If a relationship is unknown, halt the cleanup of the
+   affected set and record the leftovers. Do not delete by prefix, do not reset the journal,
+   and do not replace the snapshot.

@@ -1,26 +1,28 @@
 # Production Readiness · scope 1.0.0
 
-База: рабочее дерево 0.1.0-alpha.3 поверх локальной alpha.2.
-Исходный `supersync-mcp-0.1.0-alpha.3.tgz`,
-SHA-256 `79d6396430c46bb73986a503a6bc8546e9811d50ae91c4e48f3c89f57757e3f6`.
-Upstream SP 20.4.0 `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`, схема 4.
-[Историческая оценка](../readiness-report.md) не переносится на выпуск.
+[Русский](readiness-matrix.ru.md) · [Documentation](../README.md)
 
-|Требование|Исходное состояние|Необходимые изменения|Критерий готовности|
+Base: work tree 0.1.0-alpha.3 on top of local alpha.2. Original
+`supersync-mcp-0.1.0-alpha.3.tgz`, SHA-256
+`79d6396430c46bb73986a503a6bc8546e9811d50ae91c4e48f3c89f57757e3f6`. Upstream SP 20.4.0
+`6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`, schema 4. [Historical
+assessment](../readiness-report.md) is not carried over to the release.
+
+|Requirement|Original state|Required changes|Readiness criterion|
 |---|---|---|---|
-|G1 API|[Справочник](../tools-reference.md), схемы входа|Снимок MCP, схемы результата, ошибки, CLI и правила изменений|CI выявляет несовместимое изменение; RC заморожен|
-|G2 Функции|[155+9](../tool-matrix.md), [40 E2E](../e2e-acceptance-matrix.md)|Профили, подтверждения каскадов, контроль повторов|164 контракта, 40 E2E, все профили Web и применимые live пройдены|
-|G3 Безопасность|[Модель угроз](../security.md), E2EE и проверки прав|Независимый аудит, регрессии, проверка пакета и истории|Нет High/Critical, утечек и обходов|
-|G4 Надёжность|Тесты восстановления и производительности|Soak, chaos, stress, генеративные проверки, бюджеты|Не менее 24 реальных часов и сохранность данных при отказах|
-|G5 Upstream|[Статический каталог](../research/operation-catalog.md), pinned vendor|Diff, CI и отрицательный контроль|Проверены replay, Web, self-hosted и официальный сервис|
-|G6 Обновления|SQLite `pending`, миграции SP в памяти|Защита версии базы, backup и тесты установленных пакетов|alpha→beta→rc→stable и alpha→stable сохраняют очередь и таймер|
-|G7 Дистрибуция|Private npm, CI Node 24, tgz|Матрица Node, локальный registry, SBOM, OIDC, dry-run|Воспроизводимый установленный пакет, SHA-256 и проверка клиентов|
-|G8.1 Technical Safety|[Разбор](g8-assessment.md)|Права, прямые вызовы, профиль, бизнес-результат, очередь и согласие|100% технических ограничений, без потерь, повреждений и неподтверждённых разрушительных операций|
-|G8.2 Agent Experience|[Клиентский smoke](../clients.md)|CLI, два агента и три профиля|≥95% всех попыток, ясная диагностика, документированные ограничения, нет систематического дефекта интерфейса|
-|G9 Сопровождение|Документация alpha, [ADR](../architecture.md)|Инструкции перехода, поддержка, отчёты|Проверенные инструкции соответствуют финальному пакету|
+|G1 API|[Reference](../tools-reference.md), input schemas|MCP snapshot, result schemas, errors, CLI and change rules|CI detects incompatible change; RC is frozen|
+|G2 Features|[155+9](../tool-matrix.md), [40 E2E](../e2e-acceptance-matrix.md)|Profiles, cascade confirmations, control of recurrences|164 contracts, 40 E2E, all Web profiles and applicable live tests passed|
+|G3 Security|[Threat model](../security.md), E2EE and access checks|Independent audit, regression tests, package and history verification|No High/Critical vulnerabilities, leaks, or bypasses|
+|G4 Reliability|Recovery and performance tests|Soak, chaos, stress, generative checks, budgets|At least 24 real hours of operation with data integrity during failures|
+|G5 Upstream|[Static catalog](../research/operation-catalog.md), pinned vendor|Diff, CI and a negative control|Replay, Web, self-hosted and official service verified|
+|G6 Updates|SQLite `pending`, SP migrations in memory|Version protection, backup, and testing of installed packages|alpha→beta→rc→stable and alpha→stable preserve queue and timer|
+|G7 Distribution|Private npm, CI Node 24, tgz|Node Matrix, local registry, SBOM, OIDC, dry-run|Reproducible installed package, SHA-256 and client verification|
+|G8.1 Technical Safety|[Review](g8-assessment.md)|Permissions, direct calls, profile, business outcome, queue, and consent|100% technical constraints, without losses, damage, or unconfirmed destructive operations|
+|G8.2 Agent Experience| [Client smoke](../clients.md) | CLI, two agents and three profiles | ≥95% of all attempts, clear diagnostics, documented limitations, no systematic interface defect |
+|G9 Support|Alpha documentation, [ADR](../architecture.md)|Transition guidelines, support, reports|Verified instructions match the final package|
 
-Beta закрывает реализацию и проверку механизмов. RC фиксирует API и проходит
-независимую аттестацию. Stable требует G1–G9 PASS и ≥95/100 по новой шкале.
-Сохраняются stdio, официальный API, E2EE и обязательное исключение других
-авторов для семи каскадов. `update_task_settings` и `reorder_boards` — только лаборатория.
-Новые инструменты и серверные протоколы вне scope.
+Beta closes the implementation and verification of mechanisms. RC fixes the API and undergoes
+independent attestation. Stable requires G1–G9 PASS and ≥95/100 on the new scale. stdio, the
+official API, E2EE, and mandatory exclusion of other writers for seven cascades are preserved.
+`update_task_settings` and `reorder_boards` are limited to the laboratory. New tools and
+server protocols are out of scope.

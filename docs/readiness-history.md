@@ -1,94 +1,94 @@
-# История проверок до финальной аттестации. Баллы и gates ниже не актуальны.
+# Historical checks before final assessment. These scores and gates no longer apply.
+
+[Русский](readiness-history.ru.md) · [Documentation](README.md)
 
 # supersync-mcp 0.1.0-alpha.3 · NO-GO
 
-**Историческая оценка 89/100** до изменений повторов (alpha.2: 80). Реестр 52/142/164:
-чтение, запись, запись с разрешением разрушительных операций.
-[Функции](features.md) · [матрица](tool-matrix.md) · [ADR](architecture.md).
+**Historical rating 89/100** before recurrence changes (alpha.2: 80). Registry 52/142/164:
+read, write, write with destructive operations permission. [Features](features.md) ·
+[matrix](tool-matrix.md) · [ADR](architecture.md).
 
-## Предыдущая проверка alpha.3 до изменений повторов
+## Previous check alpha.3 before recurrence changes
 
-- `check`, `lint`, `docs:check`, `git diff --check` прошли. `npm test`:
-  439 успешных, 16 условных пропусков. Полная регрессия со всеми флагами:
-  **455/455**, 40 файлов, 171,10 с. V8: строки 99,43%, ветви 97,36%,
-  функции 99,20%. Ветви client 97,33%, commands 98,06%, flows 93,69%,
-  outbox 95,55%, server 93,93%. Дочерний stdio не входит в счётчик `main.ts`.
-- [OpenCode и Hermes](clients.md) 4/4. [Установка tgz](../scripts/package.mjs):
-  105 пакетов, 52 запроса, 9/9 лабораторных сценариев. Повторный `npm pack`:
-  `supersync-mcp-0.1.0-alpha.3.tgz`, 7 файлов, 234,3 kB,
-  SHA-1 `a7ebc8bac4f013602632cffa948b480cf425f292`.
-- [Web](features.md#что-подтверждают-прогоны): основной 108, extended 117,
-  [три автора](multi-web.md) 4→9→10, LWW и сжатие архива до 46.
-  [Облако](implementation-progress.md): 48/52 на очищенной базе, четыре
-  положительных случая на временных объектах. Для общих настроек нет
-  изолированной облачной проверки. [Каскады](research/cascade-race.md)
-  требуют реального исключительного доступа; флаг не обеспечивает блокировку.
+- `check`, `lint`, `docs:check`, `git diff --check` passed. `npm test`: 439 successful, 16
+  conditional skips. Full regression with all flags: **455/455**, 40 files, 171.10 s. V8:
+  lines 99.43%, branches 97.36%, functions 99.20%. Client branches 97.33%, commands 98.06%,
+  flows 93.69%, outbox 95.55%, server 93.93%. Child stdio is not included in the `main.ts`
+  counter.
+- [OpenCode and Hermes](clients.md) 4/4. [Installation of tgz](../scripts/package.mjs): 105
+  packages, 52 requests, 9/9 lab scenarios. Retried `npm pack`:
+  `supersync-mcp-0.1.0-alpha.3.tgz`, 7 files, 234.3 kB, SHA-1
+  `a7ebc8bac4f013602632cffa948b480cf425f292`.
+- [Web](features.md#what-the-runs-establish): main 108, extended 117, [three
+  writers](multi-web.md) 4→9→10, LWW and archive compression down to 46.
+  [Cloud](implementation-progress.md): 48/52 on cleaned database, four positive cases on
+  temporary objects. No isolated cloud verification for general settings.
+  [Cascades](research/cascade-race.md) require real exclusive access; the flag does not
+  provide blocking.
 
 ## Baseline
 
-До правок: `0.0.1-poc.0`, `npm run check` → 0; `npm test` → 0, два теста
-прошли, один пропущен. После запуска лаборатории `RUN_SP_LAB=1 npm test` → 0,
-3/3. Был CLI и один поддержанный UI-переход; новый task блокировал чтение.
-Тогдашние 47 баллов оценивали **другую** шкалу read-only PoC. Первая
-сохранённая ревизия разработки соответствует alpha.2.
-HEAD upstream при повторной сверке — `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`,
-SP 20.4.0, schema 4. Иные релизы не проверялись.
+Before edits: `0.0.1-poc.0`, `npm run check` → 0; `npm test` → 0, two tests passed, one
+skipped. After running the lab `RUN_SP_LAB=1 npm test` → 0, 3/3. There was a CLI and one
+supported UI transition; a new task blocked reading. The current 47 points evaluated **a
+different** read-only PoC scale. The first saved revision of development corresponds to
+alpha.2. HEAD upstream upon re-verification — `6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8`, SP
+20.4.0, schema 4. Other releases were not verified.
 
-## Результаты alpha.2
+## Alpha.2 Results
 
-- После исправления гонки меню: `npm run check`, `npm run lint`, `npm run docs:check`
-  прошли. `npm run test:coverage`: 98 прошли, 5 пропущены (внешние клиенты
-  и бенчмарк); строки 99,05%, ветви 95,72%, ветви клиента 96,28%.
-- `RUN_SP_LAB=1 npm run test:pack` установил 105 пакетов в чистое окружение,
-  обнаружил 38 запросов и прошёл лабораторный тест. `npm pack` создал
-  `supersync-mcp-0.1.0-alpha.2.tgz` (SHA-1 `3dba9df1a22d7aa72ae96f91267270bddbbc1f57`).
-- [Каталог](research/operation-catalog.md): 51 из 132 деклараций имеют буквальное
-  совпадение в обработчиках. Это частичные формы, не число поддержанных команд.
-- `npm test`: 97 прошли, 6 пропущены. Отдельный последовательный запуск Vitest
-  с RUN_SP_LAB, RUN_SP_CLIENTS и RUN_SP_BENCH: 103/103 в 18 файлах после усиления
-  проверки квитанций. [OpenCode 2.4.5 и Hermes Agent 0.17.0](clients.md): 4/4,
-  оба режима, чтение, заметки, отказ и рестарт. Не все инструменты вызваны каждым клиентом.
-- [Compose](../test/lab.test.ts): восстановление после потери ответа, отказ при
-  неверном отпечатке, частичный пакет, холодный REPAIR, независимое изменение меню.
-  Проверен путь от снимка v1 с настройками misc через дельту v3 к REPAIR v4.
-  HTTP-стенд проверяет все три старые версии, Web подтвердил дельту v3 на seq 29.
-  Проверено сохранение очереди при несовпадении результата даже после следующей записи.
-- [SP Web](../scripts/browser.mjs): два профиля завершились `WEB_ROUNDTRIP_OK`,
-  холодные seq 94 и 60. Это два составных сценария, не 40 независимых прогонов.
-- [Облако](live.md): `--web` и `--web-roundtrip` подтвердили чтение и обратное
-  переименование через оригинальный SP. Из 38 запросов 34 прошли на чистой базе;
-  get_note, get_tag_stats, get_archived_task и get_recurrence прошли на созданных
-  объектах (60 000 мс у тега и архивной задачи, интервал 3 у правила).
-  Выполнены domains, habits, editing, timer, planner, menus и flows. В collections
-  на seq 222 SP обновил меню, на 223 принята операция переноса времени. После
-  сверки по исходной квитанции выполнена выборочная очистка до 226. Холодная
-  проверка: кроме маркера одна приветственная задача. Повторный непрерывный цикл
-  прошёл с 271 по 295: 23 свои операции, независимо проверенная запись меню на 285
-  и проверка очистки после холодного старта.
+- After fixing the race condition in the menu: `npm run check`, `npm run lint`,
+  `npm run docs:check` passed. `npm run test:coverage`: 98 passed, 5 skipped (external clients
+  and benchmark); lines 99.05%, branches 95.72%, client branches 96.28%.
+- `RUN_SP_LAB=1 npm run test:pack` installed 105 packages in a clean environment, detected 38
+  requests and passed the lab test. `npm pack` created `supersync-mcp-0.1.0-alpha.2.tgz`
+  (SHA-1 `3dba9df1a22d7aa72ae96f91267270bddbbc1f57`).
+- [Catalog](research/operation-catalog.md): 51 out of 132 declarations have literal matching
+  in handlers. This are partial forms, not supported command counts.
+- `npm test`: 97 passed, 6 skipped. Separate sequential execution of Vitest with RUN_SP_LAB,
+  RUN_SP_CLIENTS, and RUN_SP_BENCH: 103/103 in 18 files after strengthening receipt
+  verification. [OpenCode 2.4.5 and Hermes Agent 0.17.0](clients.md): 4/4, both modes,
+  reading, notes, rejection, and restart. Not all tools are invoked by each client.
+- [Compose](../test/lab.test.ts): recovery after lost response, rejection on incorrect
+  fingerprint, partial batch, cold REPAIR, independent menu change. The path from snapshot v1
+  with misc settings through delta v3 to REPAIR v4 has been verified. The HTTP test harness
+  checks all three previous versions; Web confirmed the delta v3 at sequence 29. Queue
+  preservation has been verified during mismatch even after the next write.
+- [SP Web](../scripts/browser.mjs): two profiles completed `WEB_ROUNDTRIP_OK`, cold sequences
+  94 and 60. These are two composite scenarios, not 40 independent runs.
+- [Cloud](live.md): `--web` and `--web-roundtrip` confirmed read and reverse renaming through
+  original SP. Out of 38 requests, 34 passed on a clean database; get_note, get_tag_stats,
+  get_archived_task, and get_recurrence passed on created objects (60,000 ms for tag and
+  archived task, interval 3 for recurrence rule). Domains, habits, editing, timer, planner,
+  menus, and flows were executed. On collections at seq 222, SP updated the menu; at seq 223,
+  a time move operation was accepted. After verification against the original receipt, a
+  selective cleanup was performed up to seq 226. Cold replay: one welcome task aside from the
+  marker. A repeated continuous cycle ran from 271 to 295: 23 own operations, independently
+  verified menu entry at 285, and cleanup verification after cold start.
 
-## Историческая карта до восстановления исходных ID
+## Historical map before the original IDs were restored
 
-Группы взяты из предыдущего отчёта. Отдельные критерии, способ проверки и результат
-каждой строки — в [восстановленной матрице](e2e-acceptance-matrix.md).
+Groups are taken from the previous report. Individual criteria, check method, and result for
+each row — in the [reconstructed matrix](e2e-acceptance-matrix.md).
 
-|ID|Свидетельства и пробелы|
+|ID|Evidence and gaps|
 |---|---|
-|01–02, 04–05, 07–09|[Web](../scripts/browser.mjs), [домены](../test/domains.mjs): создание, завершение, возврат, проекты, переносы|
-|03|Переименование SP → MCP локально и в облаке|
-|06, 10–12|Подзадачи, смена уровня, день, deadline и backlog, перемещение между родителями|
-|13–22|Теги, заметки, привычки, повтор, время, архив, восстановление и два генератора повторов|
-|23–28, 30|Удаление, пакеты, повтор по ID, два автора и rebase; нет полного решения конфликтов удаления и связей|
-|29|Обрыв POST и контрольного GET, повтор без нового ID в лаборатории|
-|31–36|Холодный SDK, закрытый браузер, AUTH, DECRYPT, проверка destructive и отказ устаревшей записи|
-|37|Установка tgz в чистую директорию, SDK и Compose|
-|38|Реальные клиенты на изолированных профилях, выбранные команды|
-|39–40|Два SP Web и MCP, холодный Web C; выборочная очистка облачных объектов подтверждена|
+|01–02, 04–05, 07–09|[Web](../scripts/browser.mjs), [domains](../test/domains.mjs): creation, completion, return, projects, moves|
+|03|Renaming SP → MCP locally and in the cloud|
+|06, 10–12|Subtasks, level change, day, deadline, and backlog, moving between parents|
+|13–22|Tags, notes, habits, recurrence, time, archive, recovery, and two recurrence generators|
+|23–28, 30|Deletion, batches, retry by ID, two writers and rebase; no complete solution for deletion conflicts and relationships|
+|29|POST and control GET break, retry without new ID in the laboratory|
+|31–36|Cold SDK, closed browser, AUTH, DECRYPT, check destructive and reject stale entry|
+|37|Install tgz into a clean directory, SDK and Compose|
+|38|Real clients on isolated profiles, selected teams|
+|39–40|Two SP Web and MCP, cold Web C; selective cleaning of cloud objects confirmed|
 
-## Производительность чтения
+## Read Performance
 
-[Один прогон](../test/performance.test.ts), локальный SuperSync. Это не пределы задержки.
+[One run](../test/performance.test.ts), local SuperSync. This is not a delay limit.
 
-|Задач|Первый pull, мс|Дельта, мс|С нуля, мс|Средний запрос, мс|RSS, MiB|
+|Task|First pull, ms|Delta, ms|From scratch, ms|Average request, ms|RSS, MiB|
 |---:|---:|---:|---:|---:|---:|
 |100|20,01|11,12|8,29|0,044|243,23|
 |1 000|47,83|26,80|266,70|0,195|342,11|
@@ -96,45 +96,45 @@ SP 20.4.0, schema 4. Иные релизы не проверялись.
 
 ## Quality Gates
 
-|Gate|Статус|Основание|
+|Gate|Status|Reason|
 |---|---|---|
-|1 Baseline Readiness|PASS|Зафиксированы базовая версия, контракт и регрессия|
-|2 Write Engine|PARTIAL|Зашифрованная очередь и проверка результата; нет общего разрешения конфликтов|
-|3 Functional Completeness|BLOCKED|Остаток в [roadmap](roadmap.md) и [матрице функций](features.md)|
-|4 Local Integration|BLOCKED|Текущая аттестация по исходным ID — [матрица](e2e-acceptance-matrix.md)|
-|5 Official SuperSync Integration|PARTIAL|Проверены оба направления на подмножестве, повтор collections завершён|
-|6 Original Client Compatibility|PARTIAL|Сверка выбранных полей, не всего экспорта и конфликтов|
-|7 Release Readiness|BLOCKED|Незакрытые обязательные проверки предыдущих gates|
+|1 Baseline Readiness|PASS|Baseline version, contract, and regression are fixed|
+|2 Write Engine|PARTIAL|Encrypted queue and result verification; no common conflict resolution|
+|3 Functional Completeness|BLOCKED|Remaining in [roadmap](roadmap.md) and [function matrix](features.md)|
+|4 Local Integration|BLOCKED|Current verification by original IDs — [matrix](e2e-acceptance-matrix.md)|
+|5 Official SuperSync Integration|PARTIAL|Both directions verified on a subset, repeat collections completed|
+|6 Original Client Compatibility|PARTIAL|Verification of selected fields, not the entire export and conflicts|
+|7 Release Readiness|BLOCKED|Unfinished mandatory checks from previous gates|
 
-## Историческая оценка
+## Historical Evaluation
 
-Экспертная оценка по прежним весам, не процент успешных тестов.
+Expert evaluation based on previous weights, not the percentage of successful tests.
 
-|Категория|Баллы|Что ограничивает оценку|
+|Category|Points|What limits the assessment|
 |---|---:|---|
-|Функции|13/15|Частичные повторы, секции Today и дополнительные сущности|
-|Запись|13/15|Не всякое отправленное намерение можно перенести безопасно|
-|Sync|13/15|Ограниченные LWW, миграции и восстановление после усечения|
-|Облако|13/15|Неполная независимая сверка, ограничения владения|
-|Оригинальный клиент|9/10|Одна ревизия, ограниченные сценарии конкуренции|
-|Тесты|10/10|Восстановленные 40 ID и пороги покрытия пройдены|
-|Безопасность|9/10|Изоляция каскадов зависит от оператора|
-|Архитектура|5/5|Отделены транспорт, replay, команды, локальная очередь и MCP|
-|Документация|4/5|Справочник синхронизирован, обновление исторических свидетельств продолжается|
+|Features|13/15|Partial recurrences, Today sections and additional entities|
+|Entry|13/15|Not every intended delivery can be moved safely|
+|Sync|13/15|Limited LWW, migrations, and recovery after truncation|
+|Cloud|13/15|Incomplete independent verification, ownership constraints|
+|Original client|9/10|One revision, limited concurrency scenarios|
+|Tests|10/10|Restored 40 ID and coverage thresholds passed|
+|Security|9/10|Cascade isolation depends on the operator|
+|Architecture|5/5|Separates transport, replay, commands, local queue, and MCP|
+|Documentation|4/5|Synchronized reference updated, historical evidence verification continues|
 
-## Конкурентное удаление · Compose
+## Concurrent deletion · Compose
 
-[Четыре гонки двух авторов](../test/lab.test.ts): удаление против переименования
-или назначения тега в обоих порядках. Устаревший POST получил CONFLICT, очередь
-очищена после однозначного отказа, холодное чтение подтвердило победившую
-операцию и обе стороны связей. Это не слияние уже принятых конфликтующих записей.
+[Four races between two writers](../test/lab.test.ts): deletion versus renaming or tagging in
+both orders. The outdated POST received a CONFLICT, the queue was cleared after a definitive
+rejection, cold read confirmed the winning operation and both sides' relationships. This is
+not a merge of already-accepted conflicting entries.
 
-## Повторы, архив и таймер
+## Recurrences, archive and timer
 
-На seq 27–28 сверены экземпляр дневного правила и обновление курсора. На seq 31–33
-создана завершённая 22 дня назад задача с 60 000 мс, отправлена в молодой архив,
-затем перенесена в старый. `ARCHIVE_DB_MATCH 33` подтверждает ID, время, отсутствие
-дубля и обе метки в IndexedDB оригинального Web. Перенос родителя с детьми и
-объединение сессий проверены отдельно в unit. Удаление активной задачи таймера,
-включая dry-run пакета, и создание подзадачи отклонены в Compose. Проверен
-облачный цикл `--timer`, включая остановку и очистку.
+On seq 27–28, the daily rule instance and cursor update were verified. On seq 31–33, a
+completed task from 22 days ago with 60,000 ms was created, delivered to a young archive, then
+moved to an old archive. `ARCHIVE_DB_MATCH 33` confirms the ID, time, absence of duplicates,
+and both labels in the IndexedDB original Web. Parent movement with children and session
+merging were separately verified in unit tests. Removal of an active timer task, including the
+dry-run package, and creation of a subtask were rejected in Compose. The cloud cycle `--timer`
+was verified, including stop and cleanup.

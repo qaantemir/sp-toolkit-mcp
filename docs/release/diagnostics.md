@@ -1,27 +1,28 @@
-# Диагностика 1.0.0
+# Diagnostics · 1.0.0
 
-Без аргументов запускается stdio. Команды возвращают один JSON в stdout,
-включая диагностические ошибки. Предупреждения Node и неверные аргументы
-идут в stderr. `--version` и `--help` выводят текст.
-Код 0 — проверка выполнена, 1 — не запустился stdio, 2 — неверная команда
-или конфигурация, 3 — ошибка диагностики или конфликт.
+[Русский](diagnostics.ru.md) · [Documentation](../README.md)
 
-|Команда|Проверка|
+With no arguments the server starts on stdio. Commands print one JSON object to stdout,
+including diagnostic errors. Node warnings and invalid argument messages go to stderr.
+`--version` and `--help` print plain text. Exit codes: 0 = check completed, 1 = stdio failed
+to start, 2 = invalid command or configuration, 3 = diagnostic failure or conflict.
+
+|Command|What it checks|
 |---|---|
-|`config check`|Параметры, профиль и режим без сети|
-|`compatibility`|Заявленная база совместимости, без опроса сервера|
-|`queue status`|Локальная голова очереди и таймер (active/idle); в read-only — disabled. [Сверка с журналом](upgrade.md) выполняется через `doctor`.|
-|`sync status`, `doctor`, `diagnostics export`|Одинаковый краткий отчёт: чтение журнала, E2EE, replay и сопоставление очереди|
+|`config check`|Settings, profile and mode, offline|
+|`compatibility`|Declared compatibility baseline, without contacting the server|
+|`queue status`|Local queue head and timer (active/idle), disabled in read-only mode. Use `doctor` to [compare against the journal](upgrade.md).|
+|`sync status`, `doctor`, `diagnostics export`|The same short report: journal read, E2EE, replay and queue reconciliation|
 
-`supersync-mcp diagnostics export > report.json` не отправляет операции.
-В режиме записи открытие очереди может создать локальную БД. Проверка слота
-не заменяет полную проверку целостности SQLite. `observed` означает наличие
-ID в журнале, не подтверждение бизнес-результата. При `conflict` остановите
-запись и сверьте изменения в SP. Не очищайте очередь.
+`supersync-mcp diagnostics export > report.json` does not send operations. In write mode
+opening the queue can create a local database. A slot check does not replace a full SQLite
+integrity check. `observed` means the journal contains the ID, not that the business outcome
+was confirmed. On `conflict`, stop writing and compare changes with SP. Do not clear the
+queue.
 
-При `CONFIG` проверьте профиль и права каталога, при `AUTH` — адрес и
-полномочия токена, при `DECRYPT` — пароль и аккаунт. `SCHEMA` и `UNSUPPORTED`
-требуют проверки версии SP. При `OUTBOX` остановите все процессы MCP,
-сохраните каталог состояния целиком и проверьте владельца, режимы 0700/0600,
-свободное место, соответствие токена и версии базы. Не меняйте `user_version`
-вручную. При `NETWORK` проверьте DNS, TLS и доступность сервера. Не отключайте TLS.
+For `CONFIG` check the profile and directory permissions. For `AUTH` check the URL and token
+permissions. For `DECRYPT` check the password and account. `SCHEMA` and `UNSUPPORTED` require
+checking the SP version. On `OUTBOX`, stop all MCP processes, preserve the entire state
+directory and check ownership, modes 0700/0600, available disk space, token and database
+version. Do not edit `user_version` by hand. For `NETWORK` check DNS, TLS and server
+availability. Never disable TLS.

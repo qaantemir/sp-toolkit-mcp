@@ -1,18 +1,19 @@
 # GitHub publication runbook · 1.0.0
 
-Шаги ниже выполняет владелец, когда принято отдельное решение о публикации.
-Нужны Git, GitHub CLI с авторизацией на github.com, Node.js 26, npm 11.20.0,
-Gitleaks 8.28.0 и `sha256sum`. Выполняйте блоки в одной сессии Bash.
-Угловые скобки обозначают **заменяемые значения**.
-Начинайте только в подготовленном отдельном `supersync-mcp-public`, ветка
-`main`. Исходное дерево разработки с его историей для push не использовать.
+[Русский](process.ru.md) · [Documentation](../README.md)
 
-## 1. Проверка локальной копии
+These steps are for the owner after a separate decision to publish. You need Git, GitHub CLI
+authenticated with github.com, Node.js 26, npm 11.20.0, Gitleaks 8.28.0 and `sha256sum`. Run
+the blocks in one Bash session. Replace **placeholders** in angle brackets. Start only in the
+prepared separate `supersync-mcp-public` repository on `main`. Never push the original
+development tree and its history.
+
+## 1. Verify the local copy
 
 ```bash
 set -euo pipefail
 export NODE_TLS_REJECT_UNAUTHORIZED=1 npm_config_strict_ssl=true
-cd '<путь-к-supersync-mcp-public>'
+cd '<path-to-supersync-mcp-public>'
 git rev-parse --show-toplevel
 git status --short --branch
 git remote -v
@@ -23,15 +24,16 @@ test "$(git branch --show-current)" = main
 test -z "$(git status --porcelain)"
 test -z "$(git remote)"
 test "$(git for-each-ref --format='%(refname)')" = refs/heads/main
-test "$(git rev-list --count --all)" = 2
+test "$(git rev-list --count --all)" = 4
 rev=$(git rev-parse HEAD)
 git rev-parse HEAD^
-test "$(git diff --name-only HEAD^ HEAD)" = docs/release/public-release-readiness.md
-git diff --exit-code HEAD^ HEAD -- . ':(exclude)docs/release/public-release-readiness.md'
+test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' docs/release/public-release-readiness{,.ru}.md)"
+git diff --exit-code HEAD^ HEAD -- . ':(exclude)docs/release/public-release-readiness.md' ':(exclude)docs/release/public-release-readiness.ru.md'
 gitleaks git --log-opts='--all --full-history' --redact=100 .
 bundle="$PWD/dist/release-1.0.0"
 (cd "$bundle" && sha256sum -c SHA256SUMS)
-cmp docs/release/notes-1.0.0.md "$bundle/release-notes.md"
+grep -Fxq '## English' "$bundle/release-notes.md"
+grep -Fxq '## Русский' "$bundle/release-notes.md"
 stage=$(mktemp -d)
 git archive "$rev" | tar -x -C "$stage"
 gitleaks dir --redact=100 "$stage"
@@ -53,20 +55,19 @@ git status --short
 test -z "$(git status --porcelain)"
 ```
 
-Сверьте `rev` с записью передачи владельцу, `HEAD^` и **оба** SHA-256 с
-[отчётом](public-release-readiness.md). В подготовленной истории два коммита:
-исходники и только итоговый отчёт. При отличиях, новых находках или
-других refs остановитесь и проверьте изменения. В свежем клоне самого
-комплекта нет. `node scripts/release-dry-run.mjs` создаёт новый каталог,
-дважды собирает tgz и генерирует CycloneDX (новые timestamp и serial number).
-Новый SBOM сопоставьте по содержимому, пересчитайте SHA-256 и обновите
-доказательства перед заменой согласованного комплекта.
+Compare `rev` with the handoff record and verify `HEAD^` and **both** SHA-256 values against
+the [report](public-release-readiness.md). The prepared history contains four commits: source,
+initial report, bilingual documentation with its generators, and updated reports in both
+languages. Only the two reports change in the final commit. Stop and investigate any
+difference, new finding or unexpected ref. Fresh clones do not include the bundle.
+`node scripts/release-dry-run.mjs` creates a new directory, builds the tgz twice, combines
+both release notes and generates CycloneDX with a new timestamp and serial number. Compare
+SBOM contents, recompute SHA-256 and update the evidence before replacing the approved bundle.
 
-## 2. Новый GitHub-репозиторий
+## 2. Create a GitHub repository
 
-Выберите владельца: имя пользователя или организации с правом создания.
-Не используйте существующий репозиторий, не добавляйте автоматически README,
-лицензию, `.gitignore` или начальный коммит.
+Choose a user or organization where you have permission to create repositories. Do not reuse
+an existing repository or automatically add a README, license, `.gitignore` or initial commit.
 
 ```bash
 owner='<OWNER>'
@@ -81,24 +82,22 @@ git remote -v
 test -z "$(git ls-remote origin)"
 ```
 
-MIT уже в `LICENSE`. Оставьте Issues для ошибок, совместимости, документации
-и предложений. Для вопросов при необходимости включите Discussions → Q&A.
+The MIT license is already in `LICENSE`. Keep Issues open for bugs, compatibility,
+documentation and feature requests. Optionally enable Discussions → Q&A for questions.
 
-## 3. До первого push и после него
+## 3. Before and after the first push
 
-- Settings → Actions → General: разрешить используемые GitHub-owned actions,
-  минимальные права `GITHUB_TOKEN` (read), запрет создания/одобрения PR
-  через Actions. Требовать одобрения прогонов сторонних авторов, не выдавать
-  fork PR write-токены или secrets, использовать hosted runners.
-- Settings → Security / Code security: включить private vulnerability reporting,
-  secret scanning, push protection и Dependabot alerts при доступности.
-  Проверить кнопку **Security → Report a vulnerability**. Автоматического
-  слияния обновлений нет.
-- Settings → Environments → `release-review`: только `main`, обязательная
-  ручная проверка владельцем или назначенным ревьюером. Запретить самоодобрение,
-  если есть второй ревьюер. Секреты и права публикации этому окружению не нужны.
-  Облачные прогоны — только отдельно по [live.md](../live.md). Не добавляйте
-  токен SuperSync или пароль в GitHub.
+- Settings → Actions → General: allow the GitHub-owned actions in use, grant `GITHUB_TOKEN`
+  minimum permissions (read) and prevent Actions from creating or approving PRs. Require
+  approval for external contributors’ runs. Do not provide write tokens or secrets to fork
+  PRs. Use hosted runners.
+- Settings → Security / Code security: enable private vulnerability reporting, secret
+  scanning, push protection and Dependabot alerts where available. Check for **Security →
+  Report a vulnerability**. Updates do not merge automatically.
+- Settings → Environments → `release-review`: allow only `main` and require manual review by
+  the owner or a designated reviewer. Prevent self-approval if a second reviewer is available.
+  This environment needs no secrets or publishing permissions. [Cloud tests](../live.md) run
+  separately. Never add a SuperSync token or password to GitHub.
 
 ```bash
 test "$(git rev-parse HEAD)" = "$rev"
@@ -111,25 +110,24 @@ gh workflow run upstream.yml --repo "$repo" --ref main -f ref=6104ba7bb7abc7e4e5
 gh workflow run release.yml --repo "$repo" --ref main
 ```
 
-Actions → проверьте SHA, журналы и успешное завершение `check`, локальной
-лаборатории, pinned upstream и ручной сборки. Одобрите job `verify` только
-после проверки SHA. Скачайте его артефакт в отдельную папку, сравните tgz
-побайтно, проверьте его `SHA256SUMS`, SBOM и текст. В релиз берите один
-комплект целиком. Плановый upstream сравнивает с движущейся веткой:
-`review-required` требует разбора и не доказывает поддержку нового SP.
+In Actions, check the SHA, logs and successful completion of `check`, the local lab, the
+pinned upstream check and the manual build. Approve the `verify` job only after checking the
+SHA. Download its artifact to a separate directory, compare the tgz byte for byte and verify
+`SHA256SUMS`, the SBOM and release text. Use a single complete bundle for the release. The
+scheduled upstream job compares against a moving branch: `review-required` calls for
+investigation and does not establish support for a new SP version.
 
-Settings → Rules → Rulesets: защитить `main` от удаления и force push,
-требовать PR, разрешения обсуждений и успешных проверок `contract (24)`,
-`contract (26)`, `secrets` (выбрать реальные названия после первого запуска).
-Для команды включить обязательное независимое ревью. Отдельно защитить
-`v*` от изменения и удаления, право создания оставить выпускающему.
-Не назначать ручные workflows обязательными для каждого PR.
+Settings → Rules → Rulesets: protect `main` against deletion and force pushes. Require PRs,
+resolution of conversations and passing `contract (24)`, `contract (26)` and `secrets` checks
+(select the actual names after the first run). For teams require independent review.
+Separately protect `v*` from updates and deletion and restrict tag creation to the release
+owner. Do not require manual workflows on every PR.
 
-## 4. Тег и GitHub Release
+## 4. Tag and GitHub Release
 
-Задайте локально публичное имя и подтверждённый GitHub noreply-адрес для
-метаданных тега. Проверьте, что адрес не личный. Используйте подписанный
-тег `-s` вместо `-a`, если настроена проверяемая подпись.
+Set the public name and a verified GitHub noreply address locally for tag metadata. Verify
+that the address is not personal. Use a signed tag (`-s` instead of `-a`) if you have a
+verifiable signing setup.
 
 ```bash
 git config --local user.name '<PUBLIC_NAME>'
@@ -150,14 +148,14 @@ gh release create v1.0.0 --repo "$repo" --verify-tag --draft \
 gh release view v1.0.0 --repo "$repo"
 ```
 
-Вручную проверьте имя, тег, описание, три вложения и результаты проверок.
-Только после одобрения черновика:
+Manually verify the name, tag, description, three attachments, and check results. Only after
+the draft is approved:
 
 ```bash
 gh release edit v1.0.0 --repo "$repo" --draft=false --latest
 ```
 
-## 5. Проверка опубликованной установки
+## 5. Verify installation after publication
 
 ```bash
 fresh=$(mktemp -d)
@@ -175,25 +173,24 @@ test -n "$url"
 )
 ```
 
-Ожидаемая версия `1.0.0`. Подставьте **фактический** `$url` в
-[пример клиента](../clients.md). На синтетических данных проверьте
-`config check`, `doctor`, 52 инструмента в `full/read-only`, `sync_status`.
-Все эти сетевые шаги требуют уже существующей публикации.
+Expect version `1.0.0`. Put the **actual** `$url` in the [client example](../clients.md). With
+synthetic data check `config check`, `doctor`, 52 tools in `full/read-only` and `sync_status`.
+These network steps require a published release.
 
-## 6. npm — отдельное будущее решение
+## 6. npm requires a separate future decision
 
-Имя не зарезервировано. Сначала проверить `npm whoami`, `npm view supersync-mcp`
-и право на имя. Текущий `private: true` блокирует публикацию. Только после
-отдельного согласия проверить доступ, 2FA или Trusted Publishing, убрать
-`private`, заполнить фактические repository/bugs/homepage, обновить lockfile,
-провести ревью и **заново** собрать и аттестовать конкретный архив и SBOM.
-Не подменять GitHub-архив под прежним хешем. Для утверждённого npm-архива:
+The name is not reserved. First check `npm whoami`, `npm view supersync-mcp` and your right to
+the name. The current `private: true` prevents publication. Only after separate approval,
+check access, 2FA or Trusted Publishing, remove `private`, supply actual
+repository/bugs/homepage values, update the lockfile, obtain review and **rebuild and
+reverify** the specific archive and SBOM. Do not replace the GitHub archive under its old
+hash. For an approved npm archive:
 
 ```bash
 npm publish --dry-run --ignore-scripts --access public '<approved-npm-archive.tgz>'
-# Только по отдельному решению владельца:
+# Only with separate approval from the owner:
 npm publish --ignore-scripts --access public '<approved-npm-archive.tgz>'
 npx --yes --ignore-scripts --package=supersync-mcp@1.0.0 -- supersync-mcp --version
 ```
 
-Действующие workflows не публикуют пакеты и не создают релизы.
+Active workflows do not publish packages and do not create releases.

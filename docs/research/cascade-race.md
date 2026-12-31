@@ -1,108 +1,107 @@
-# Удаление после последнего GET: можно ли ограничить каскад?
+# Deletion after the last GET: can we limit the cascade?
 
-**Гарантии нет ни для листа, ни для подзадачи, ни для корня с детьми.**
-В [SP 20.4.0, схема 4][sp] нет штатной дельты удаления задачи, которая при
-произвольной конкурентной смене состава ограничена подтверждёнными ID. Сервер проверяет ID,
-объявленные автором, а клиент SP при применении заново находит детей.
-`CASCADE_CONFLICT` обнаруживает риск уже принятой записи. `moveToArchive` тоже
-может убрать из активных задач ребёнка, которого нет в архивной копии.
+[Русский](cascade-race.ru.md) · [Documentation](../README.md)
 
-**Решение для MCP:** без явного подтверждения `SP_EXCLUSIVE_WRITER=true` доступны
-предпросмотр и сверка квитанции, но отправка и повтор заблокированы.
-[Проверка](../../test/recovery.test.ts) не даёт серверной гарантии изоляции.
+**No guarantees for a leaf task, subtask, or root with children.** In [SP 20.4.0, schema
+4][sp] there is no standard delta for task deletion that is bounded by confirmed IDs under
+arbitrary concurrent composition changes. The server verifies the IDs declared by the writer,
+while the SP client upon reapplication discovers children. `CASCADE_CONFLICT` detects a risk
+of an already-accepted entry. `moveToArchive` may also remove a child from active tasks if it
+is not present in the archived copy.
 
-## Что именно нарушается
+**MCP Solution:** Without explicit confirmation of `SP_EXCLUSIVE_WRITER=true`, preview and
+receipt verification are available, but delivery and retry are blocked.
+[Verification](../../test/recovery.test.ts) does not provide server-side isolation guarantee.
 
-Пусть `D` — множество ID, подтверждённое на ревизии `N`, `A` и `A′` — активные
-ID непосредственно до и после применения удаления **на получателе**.
-Нерасширение означает `A \ A′ ⊆ D`. Сравнение только с ревизией `N` пропустит
-новую задачу, которая успела появиться и исчезнуть. Даже при выполнении этого
-условия отдельно нужны взаимные ссылки, сохранность времени и корректная
-обработка более поздних операций. Для архива нужна ещё и копия каждого
-перенесённого объекта.
+## What exactly is violated
 
-В [MCP](../../src/commands.ts) `delete_task` для листа формирует `deleteTask`,
-для корня с детьми — `deleteTasks` с полным списком подтверждённых ID.
-[`batch_delete_tasks`](../../src/flows.ts) вызывает `delete_task` последовательно,
-поэтому окно есть у каждого элемента пакета.
+Let `D` be the set of IDs confirmed on revision `N`, and let `A` and `A′` be the active IDs
+immediately before and after the removal **on the receiver**. Non-expansion means
+`A \ A′ ⊆ D`. Comparing only with revision `N` will skip a newly appeared and then vanished
+task. Even under this condition, mutual references, time consistency, and correct handling of
+later operations are still required. For the archive, a copy of each moved object is also
+needed.
 
-1. Автор A читает `N`, подтверждает `D = {R}` или `{R,C}` и заканчивает последний GET.
-2. Автор B на той же базе добавляет `X` под `R`. Сервер записывает `TASK:X / CRT` на `N+1`.
-3. A отправляет прежний `DEL`. Его векторные часы не учитывают добавление,
-   но ключи `TASK:R` и (для дерева) `TASK:C` не пересекаются с `TASK:X`.
-   Сервер записывает `DEL` на `N+2`.
-4. Получатель применяет обе строки по порядку. Перед `DEL` связь `R → X`
-   взаимна; после `DEL` нет и `X`, хотя `X ∉ D`.
+In [MCP](../../src/commands.ts) `delete_task` for a leaf forms `deleteTask`, while for the
+root with children it forms `deleteTasks` containing a complete list of confirmed IDs.
+[`batch_delete_tasks`](../../src/flows.ts) calls `delete_task` sequentially, so each batch
+element has a window.
 
-**Существующее свидетельство Compose:** [`membershipAfterPreflight`](../../test/races.ts#L145-L208)
-задерживает передачу реального POST и проверяет порядок обоих ID в зашифрованном
-журнале для листа и дерева. [Результаты прогонов](../implementation-progress.md#проверка-окна-между-последним-get-и-post)
-и [диагностика](../security.md#гонка-удаления) уже зафиксированы в проекте.
-В [`cascadeRace` и `membershipRace`](../../test/races.ts#L81-L143) другая граница:
-изменение известного ребёнка пересекается по ID, а уже видимый на последнем GET
-перенос можно остановить локально. Отказ до POST не доказывает атомарность GET + POST.
+1. Author A reads `N`, confirms `D = {R}` or `{R,C}`, and completes the last GET.
+2. Author B adds `X` under `R` on the same base. The server records `TASK:X / CRT` at `N+1`.
+3. A sends the previous `DEL`. Its vector clock does not account for the addition, but the
+   keys `TASK:R` and (for the tree) `TASK:C` do not intersect with `TASK:X`. The server
+   records `DEL` at `N+2`.
+4. The receiver applies both entries in order. Before `DEL`, the `R → X` link is reciprocal.
+   After `DEL`, `X` is also gone, even though `X ∉ D`.
 
-## Почему сервер допускает такой порядок
+**Existing Compose evidence:** [`membershipAfterPreflight`](../../test/races.ts#L145-L208)
+delays actual POST transmission and verifies the order of both IDs in the encrypted journal
+for the leaf and tree. [Run
+results](../implementation-progress.md#checking-the-window-between-the-final-get-and-post) and
+[diagnostics](../security.md#deletion-race) are already recorded in the project. In
+[`cascadeRace` and `membershipRace`](../../test/races.ts#L81-L143), another boundary exists:
+modification of a known child intersects by ID, and a locally visible move from the last GET
+can be locally halted. Rejection prior to POST does not prove atomicity of GET + POST.
 
-- [Контракт `/ops`][http] и [обработчик E2EE][ingress] передают `lastKnownServerSeq`,
-  не условие `expectedSeq == lastSeq`. Под [блокировкой строки пользователя][lock]
-  проверяется, не старше ли курсор последней замены состояния. Обычная дельта
-  `N+1` эту границу не передвигает. Строгое равенство с `repairBaseServerSeq`
-  относится к каузальному полному снимку `REPAIR`, а не к `DEL`. Подмена всего
-  состояния через импорт или repair не является командой удаления задачи.
-- [Ключи конфликта][keys] — объединение `entityId` и `entityIds` в рамках
-  одного `entityType` и пользователя. Для [одного][scalar] и [нескольких ID][multi]
-  берётся последняя подходящая запись и [сравниваются часы][clocks].
-  Зашифрованные `parentId`, `targetTaskId` и `subTaskIds` не участвуют.
-  Плоский [серверный replay `DEL`][flat] для снимков [отвергает E2EE][encrypted];
-  он не задаёт семантику клиентского удаления.
-- [Захват SP][capture] переносит ID из creator, для массива первичным становится
-  первый ID. [`addSubTask`][add], [`moveSubTask`][move] и [преобразование в
-  подзадачу][convert] объявляют только `X`, хотя меняют и родителя.
-  [`deleteTask` и `deleteTasks`][del] объявляют соответственно цель и `taskIds`.
-  Перечисление известных детей защищает от прямой конкурирующей правки такого
-  ID, но не резервирует отношение «все дети R». Новый ID заранее неизвестен.
-  Даже весь снимок не охватывает будущих ID, а [лимит массива][limit] — 1000.
-  Добавить `P` в `TASK.entityIds` значило бы объявить `TASK:P`, не `PROJECT:P`.
-- [Клиентский поиск конфликтов][client-conflicts] также начинается с объявленных
-  ключей. [Сужение частично отклонённого bulk][narrow] и [восстановление при
-  победе родителя][recover] требуют соответствующего конфликта. Его может не быть.
-  Список ID ограничивает проверку конфликта, **не** работу reducer.
+## Why does the server allow such an order?
 
-После любого конечного числа проверок A не различает два случая:
-без записи B и с записью B сразу после последней проверки. Во втором
-случае тот же POST допустим, а эффект шире. Повторный GET, задержка, локальная
-блокировка, `requestId`, проверка квитанции и более точный `dryRun` не различают
-эти случаи до отправки. Отвязка детей, перенос в отдельный проект, удаление
-«снизу вверх» или предварительная правка родителя не закрывают последнее окно.
-В одном HTTP-пакете [результаты даются по операциям][per-op]: отказ защитной
-правки не является условием отказа последующего удаления.
+- [Contract `/ops`][http] and [E2EE handler][ingress] pass `lastKnownServerSeq`, not the
+  condition `expectedSeq == lastSeq`. With [user row locking][lock], it is verified that the
+  cursor of the last state change is not outdated. A regular delta `N+1` does not shift this
+  boundary. Strict equality with `repairBaseServerSeq` refers to a causal full snapshot
+  `REPAIR`, not to `DEL`. Replacing the entire state via import or repair is not considered a
+  task deletion command.
+- [Conflict keys][keys] are the union of `entityId` and `entityIds` for a given `entityType`
+  and user. For [one ID][scalar] or [multiple IDs][multi], the server takes the last matching
+  entry and [compares clocks][clocks]. Encrypted `parentId`, `targetTaskId` and `subTaskIds`
+  are not considered. The flat [server-side `DEL` replay][flat] for snapshots [rejects
+  E2EE][encrypted]. It does not determine client-side deletion semantics.
+- [SP Capture][capture] transfers the ID from creator; for arrays, the first ID becomes the
+  primary one. [`addSubTask`][add], [`moveSubTask`][move], and [conversion into a
+  subtask][convert] declare only `X`, although they also modify the parent. [`deleteTask` and
+  `deleteTasks`][del] declare the target and `taskIds`, respectively. Listing known children
+  protects against direct concurrent edits of such an ID, but does not reserve the "all
+  children R" relationship. The new ID is unknown in advance. Even the full snapshot does not
+  cover future IDs, and the [array limit][limit] is 1000. Adding `P` to `TASK.entityIds` would
+  declare `TASK:P`, not `PROJECT:P`.
+- [Client conflict detection][client-conflicts] also starts with declared keys. [Partial bulk
+  rejection pruning][narrow] and [recovery on parent win][recover] require an appropriate
+  conflict. Such a conflict might not exist. The list of IDs limits conflict verification,
+  **not** reducer operation.
 
-## Что удаляет оригинальный клиент
+After any finite number of checks A does not distinguish between two cases: absence of entry B
+and presence of entry B immediately following the last check. In the second case, the same
+POST is valid and has a broader effect. Repeated GET, delay, local locking, `requestId`,
+receipt verification, and a more precise `dryRun` do not distinguish between these cases until
+delivery. Detachment of children, moving to a separate project, "bottom-up" deletion, or
+preliminary edit of the parent do not close the final window. Within one HTTP batch [results
+are provided per operation][per-op]: rejection of a protective edit is not a condition for
+rejection of subsequent deletion.
 
-| Действие | Фактический набор удаляемых активных задач |
+## What the original client removes
+
+| Action | Actual set of active tasks to be deleted |
 |---|---|
-| [`deleteTask({task})`][one] | `task.id` ∪ `task.subTaskIds` **из тела** ∪ все текущие задачи с `parentId == task.id`. Пустые `subTasks` и `subTaskIds` не запрещают поиск по `parentId`. |
-| [`deleteTasks({taskIds})`][many] | `taskIds` ∪ текущие прямые `subTaskIds` **каждого** переданного ID. Один ID в массиве тоже расширяется. Это один проход по перечисленным целям, не рекурсия по найденным детям. |
-| [`moveToArchive({tasks})`][archive-reducer] | `deleteTaskHelper` для каждой переданной задачи. [Тип `UPD`][archive-creator] и [объявление известных детей][archive-ids] не ограничивают поиск. |
+| [`deleteTask({task})`][one] | `task.id` ∪ `task.subTaskIds` **from body** ∪ all current tasks with `parentId == task.id`. Empty `subTasks` and `subTaskIds` do not prevent search by `parentId`. |
+| [`deleteTasks({taskIds})`][many] | `taskIds` ∪ current direct `subTaskIds` of **each** supplied ID. Even a one-element array expands. This is a single pass over the listed targets, not recursion through discovered children. |
+| [`moveToArchive({tasks})`][archive-reducer] | `deleteTaskHelper` for each passed task. [Type `UPD`][archive-creator] and [declaration of known children][archive-ids] do not restrict the search. |
 
-У одиночного удаления неожиданный ребёнок вызывает `devError`. В [генераторе
-MCP](../../scripts/reducers.mjs#L112-L121) это исключение `REDUCER`, в
-[production SP][dev-error] — запись диагностики и продолжение удаления.
-[Предварительный проход bulk replay][prescan] учитывает каскады для фильтрации
-[LWW-обновлений][bulk]; он не накладывает на reducer лимит по `entityIds`.
-[`hadSiblings`][single-crud] и `parentIdsKeepingSubTasks` управляют
-[переносом времени и оценки последнего ребёнка][times], а не составом каскада.
-Поле `tasks` массового удаления [убирается перед отправкой][strip].
+An unexpected child during a single deletion triggers `devError`. In the [MCP
+generator](../../scripts/reducers.mjs#L112-L121) that throws `REDUCER`. In [production
+SP][dev-error] it logs a diagnostic and deletion continues. The [bulk replay prescan][prescan]
+accounts for cascades when filtering [LWW updates][bulk]. It does not restrict the reducer to
+`entityIds`. [`hadSiblings`][single-crud] and `parentIdsKeepingSubTasks` govern [transfer of
+the last child’s time and estimate][times], not cascade membership. The `tasks` field for bulk
+deletion is [removed before transmission][strip].
 
-### Почему подзадача не является безопасным исключением
+### Why a subtask is not a safe exception
 
-Если `C` **остаётся** подзадачей в корректном [двухуровневом дереве][levels],
-у неё нет собственных детей, и `deleteTasks([C])` не расширится. Это условие
-на момент применения, а не свойство снимка при подтверждении. Обычный
-`convertToMainTask(C)` объявляет `TASK:C` и конфликтует с конкурентным
-`DEL C`. Но [API плагина][plugin-types] допускает следующий запрос при `R → C`
-в проекте `P`:
+If `C` **remains** a subtask in a valid [two-level tree][levels], it has no children and
+`deleteTasks([C])` will not expand. This must be true when applying the operation, not just at
+confirmation. The usual `convertToMainTask(C)` declares `TASK:C` and conflicts with a
+concurrent `DEL C`. However, the [plugin API][plugin-types] allows this request when `R → C`
+in project `P`:
 
 ```json
 {
@@ -114,120 +113,115 @@ MCP](../../scripts/reducers.mjs#L112-L121) это исключение `REDUCER`
 }
 ```
 
-[Bridge][bridge] подставляет карту `temp-x → X` и время. Это одно
-[`batchUpdateForProject`, `PROJECT:P / BATCH`][batch], без ключа `TASK:C`.
-Reducer [отвязывает C от R][promotion], [привязывает X к C][creation] и
-[пересобирает корни проекта][roots]. Теперь корни `R,C`, семья `C → X`;
-третьего уровня нет. Старые `deleteTask(C)`, `deleteTasks([C])` и даже
-`deleteTasks([R,C])` удаляют X. Запрет такой [перепривязки в MCP](project-batch.md)
-не мешает оригинальному клиенту её записать.
+[Bridge][bridge] inserts the map `temp-x → X` and time. This is a single
+[`batchUpdateForProject`, `PROJECT:P / BATCH`][batch], without the key `TASK:C`. The reducer
+[unlinks C from R][promotion], [links X to C][creation] and [reconstructs the project
+roots][roots]. Now the roots are `R,C`, the family is `C → X`; there is no entry at the third
+level. Old operations `deleteTask(C)`, `deleteTasks([C])` and even `deleteTasks([R,C])` remove
+X. A prohibition of such [rebinding in MCP](project-batch.md) does not prevent the original
+client from recording it.
 
-## Проверка на исходниках зафиксированного SHA
+## Verification against the pinned source
 
-Синтетические задачи одного проекта, без тегов, с нулевым временем. В Node
-через esbuild (`write:false`) собраны оригинальные creators, `validateOperationPayload`,
-`bulkApplyOperations`, `convertOpToAction`, [цепочка профильных meta-reducers][registry]
-и reducers задач, проектов, тегов, секций и Planner. Использован оригинальный
-`devError` с `environment.prod`, вывод логов и платформенные зависимости заглушены.
-Операции схемы 4 прошли JSON-сериализацию и проверку payload. Для 16 вариантов
-прямого порядка проверены непересечение объявленных ключей, промежуточные
-связи и итог при **раздельном и совместном** применении. Ошибок в сборщике
-отказов bulk replay не было.
+Synthetic tasks from the same project, without tags, with zero time. In Node via esbuild
+(`write:false`), original creators, `validateOperationPayload`, `bulkApplyOperations`,
+`convertOpToAction`, [profile-specific meta-reducers][registry], and reducers for tasks,
+projects, tags, sections, and Planner are compiled. The original `devError` is used with
+`environment.prod`; logging and platform dependencies are mocked. Schema operations 4 have
+undergone JSON serialization and payload validation. For 16 direct order variants, key
+non-overlap, intermediate relationships, and final outcomes were verified both **separately
+and in combination**. No errors were found in the bulk replay rejection collector.
 
-| Исходное состояние | Сначала B | Затем устаревшее действие A | Наблюдение в store |
+| Original state | First B | Then outdated action A | Observation in store |
 |---|---|---|---|
-| Лист `R` | Добавить `X` под `R` | `deleteTask(R)` или `deleteTasks([R])` | Исчезли `R,X` в обоих вариантах |
-| `R → C` | Добавить `X` или [перенести][move-reducer] его из `S` под `R` | `deleteTasks([R,C])` | Исчез и `X`, в том числе ранее существовавший |
-| Корни `R,X` | [Сделать X подзадачей R][convert-reducer] | `deleteTask(R)` | Исчез и `X` |
-| `R → C` | Описанный выше `PROJECT:P / BATCH` | Каждый из трёх вариантов удаления с `C` | Исчез и `X` |
-| Лист `R` | Добавить `X` под `R` | `batchUpdateForProject` с `delete R` | Исчез и `X` |
-| Завершённый `R` | В `PROJECT:P / BATCH` создать `X` под `R` | `moveToArchive` со снимком `R` | `X` исчез; `flattenTasks` для архива дал только `[R]` |
-| `R → C`, корень `S` | Перенести `C` к `S` обычным `moveSubTask` | `deleteTask(R)` со старым `subTaskIds:[C]` | `C` удалён, в `S.subTaskIds` остался `C` |
-| `R → C`, корень `S` | Перепривязать `C` к `S` через `PROJECT:P / BATCH` | `deleteTask(C)` / `deleteTasks([R,C])` | Одиночный оставил в `S` ссылку на отсутствующий `C`; bulk очистил `S`, но удалил уже перемещённый `C` |
-| `R → C` | Обычные `convertToMainTask(C)`, затем `addSubTask(X,C)` | Проектный пакет `delete C`, также с предварительным `update C {subTaskIds:[]}` внутри пакета | В обоих случаях исчез и `X` |
-| Лист `R` проекта `P` | Добавить `X` под `R` | `deleteProject(P)` с `allTaskIds:[R]` | Список расширен до `[R,X]`, удалены проект и обе задачи |
+| Leaf `R` | Add `X` under `R` | `deleteTask(R)` or `deleteTasks([R])` | `R,X` disappear in both cases |
+| `R → C` | Add `X` or [move][move-reducer] it from `S` under `R` | `deleteTasks([R,C])` | Disappears and `X`, including previously existing |
+| Roots `R,X` | [Make X a subtask of R][convert-reducer] | `deleteTask(R)` | Disappears and `X` |
+| `R → C` | The above-described `PROJECT:P / BATCH` | Each of the three deletion variants from `C` | Disappeared and `X` |
+| Leaf `R` | Add `X` under `R` | `batchUpdateForProject` with `delete R` | Disappears and `X` |
+| Completed `R` | In `PROJECT:P / BATCH` create `X` under `R` | `moveToArchive` with snapshot `R` | `X` disappeared; `flattenTasks` for archive returned only `[R]` |
+| `R → C`, root `S` | Move `C` to `S` via standard `moveSubTask` | `deleteTask(R)` with old `subTaskIds:[C]` | `C` is deleted, `C` remains in `S.subTaskIds` |
+| `R → C`, root `S` | Rebind `C` to `S` via `PROJECT:P / BATCH` | `deleteTask(C)` / `deleteTasks([R,C])` | Single left `S` with a reference to missing `C`; bulk cleared `S` but removed already moved `C` |
+| `R → C` | Normal `convertToMainTask(C)`, then `addSubTask(X,C)` | Project batch `delete C`, also with preliminary `update C {subTaskIds:[]}` within the batch | In both cases, `X` disappears |
+| Leaf task `R` of project `P` | Add `X` under `R` | `deleteProject(P)` with `allTaskIds:[R]` | The list is expanded to `[R,X]`, the project and both tasks are deleted |
 
-**Обратный порядок** проверен одним пакетом: после обоих вариантов удаления
-листа `addSubTask(X,R)` [возвращает прежнее состояние][add-reducer], `X`
-не создаётся. При отсутствующей цели `moveSubTask` [игнорируется][move-reducer]
-(по коду). Это другая потеря намерения, не расширение самого `DEL`.
-Опыты проверяют клиентский replay, не весь sync с разрешением конфликтов,
-IndexedDB или UI. Новый серверный, Web или облачный прогон не проводился.
+**Reverse order** verified by one batch: after both deletion variants, the `addSubTask(X,R)`
+[returns previous state][add-reducer], `X` is not created. When the target is missing,
+`moveSubTask` [is ignored][move-reducer] (by code). This is another intention loss, not an
+expansion of the `DEL` itself. Experiments verify client-side replay, not the full sync with
+conflict resolution, IndexedDB, or UI. A new server-side, Web, or cloud run has not been
+performed.
 
-## Почему альтернативы не дают гарантии
+## Why the alternatives provide no guarantee
 
-- **Tombstone.** [Тип `EntityChange`][change] и [валидатор][tombstone] допускают
-  минимальный `changes` для `DEL`. Но [захват][extract] здесь создаёт
-  `entityChanges: []`, а [конвертер][converter] передаёт reducer исходный
-  `actionPayload` с типом действия. [Сбор удалённых ID][deleted-ids] помогает
-  при восстановлении, не исполняет удаление. В [наборе действий][actions] нет
-  команды «удалить строго эти ID» или синхронизируемого флага мягкого удаления
-  задачи. [Метки iCal][ical] относятся к повторному импорту событий. Пустое
-  тело, выдуманное поле или фиктивная цель не заменяют штатный creator.
-- **Архив и корзина.** [Удалённый обработчик][archive-handler] передаёт в
-  [запись `archiveYoung`][archive-write] только [развёрнутые снимки из тела][flatten],
-  не результат поиска детей в store. Попутно переносится историческое время.
-  Обычные `deleteTask(s)` [не вызывают архивный обработчик][archive-actions];
-  [внутреннее удаление из архивов][archive-local] не является отдельной
-  сетевой командой. «Недавно удалённые» — [локальная попытка сохранения][trash]
-  по состоянию [до всего пакета][trash-snapshot]: созданного внутри пакета `X`
-  там может не быть. Undo, restore и последующая компенсация не гарантируют
-  ни исходной копии, ни отсутствия уже наблюдаемого удаления.
-- **Проектный пакет.** [`delete` читает текущие `subTaskIds`][batch-delete]
-  до применения накопленных обновлений. Затем [общая очистка][orphans] может
-  удалить сирот и их потомков. При выборе `PROJECT:P` как ключа удаления
-  обычные `TASK:C` и `TASK:X` уже не пересекаются с ним.
-- **Удалить контейнер.** Хотя [task reducer][project-tasks] принимает
-  `allTaskIds`, [до него][project-meta] список [расширяется][enrich] активными
-  корнями, backlog и их детьми. Удаляются также [проект, время, правила][project]
-  и [архивные данные][project-archive]. Удаление тега [может захватить сирот
-  с текущими детьми][tag]. Это не эквивалент удаления выбранных задач.
+- **Tombstone.** The [`EntityChange` type][change] and [validator][tombstone] allow minimal
+  `changes` for `DEL`. But [capture][extract] produces `entityChanges: []` here, and the
+  [converter][converter] passes the original `actionPayload` with the action type to the
+  reducer. [Collecting deleted IDs][deleted-ids] helps with recovery; it does not perform
+  deletion. The [action set][actions] includes neither a command to delete exactly the
+  specified IDs nor a synchronized soft-delete flag for tasks. [iCal markers][ical] concern
+  reimporting events. An empty body, made-up field or dummy target cannot replace the actual
+  action creator.
+- **Archive and trash.** The [remote handler][archive-handler] sends only the [expanded
+  snapshots from the body][flatten] to the [write `archiveYoung`][archive-write], not the
+  search result for children in store. Historical time is transferred concurrently. Regular
+  `deleteTask(s)` [do not trigger the archive handler][archive-actions]; [internal removal
+  from archives][archive-local] is not a separate network command. "Recently deleted" — is a
+  [local attempt at preservation][trash] based on the state [before the entire
+  batch][trash-snapshot]: a record created within batch `X` might not exist there. Undo,
+  restore, and subsequent compensation do not guarantee either the original copy or the
+  absence of already observed deletion.
+- **Project package.** [`delete` reads the current `subTaskIds`][batch-delete] before applying
+  accumulated updates. Then [general cleanup][orphans] can remove orphans and their
+  descendants. When selecting `PROJECT:P` as the deletion key, regular `TASK:C` and `TASK:X`
+  no longer intersect with it.
+- **Delete the container.** The [task reducer][project-tasks] takes `allTaskIds`, but [before
+  it runs][project-meta] the list [expands][enrich] to include active roots, backlog tasks and
+  their children. The [project, time, rules][project] and [archive data][project-archive] are
+  also deleted. Deleting a tag [can include orphan tasks with their current children][tag].
+  This is not equivalent to deleting selected tasks.
 
-## Предлагаемая граница записи и проверка исправления
+## Proposed write limits and regression criteria
 
-1. **При произвольных авторах — отказ до записи.** На входе в
-   [команды](../../src/commands.ts) и [массовый сценарий](../../src/flows.ts)
-   отклонять исполнение `delete_task`, `batch_delete_tasks`, `archive_task`
-   с `UNSUPPORTED` до создания очереди и до первого элемента пакета. Оставить
-   `dryRun` как оценку на данной ревизии. Удаление отдельной подзадачи уже
-   [исключено](../../src/hierarchy.ts#L12-L23); не открывать его как обход.
-   `SP_ALLOW_DESTRUCTIVE_OPERATIONS` даёт право, не эксклюзивность. Даже
-   пустой список `sessionDays` не исключает изменения состава дерева.
-2. **Единая проверка в [Write Engine](../../src/client.ts).** Проверять сами
-   действия `deleteTask`, `deleteTasks`, `moveToArchive` перед `prepare`/сохранением
-   и в `transmit` до POST. Одного скрытия в `tools/list` мало. Повтор команды,
-   `sync_push` и `sync_now` с ID идут через `pending().resume`. Для старых
-   записей оставить сверку чтением по исходному ID, автору, метаданным, часам,
-   шифртексту и результату на позиции операции. При неопределённости сохранить
-   зашифрованную очередь, не переотправлять и не менять часы. Отдельно проверять
-   права на сверку и снятие подтверждённой записи.
-3. **После возможного POST** сохранить строгий [replay MCP](../../src/state.ts#L444-L525).
-   `CASCADE_CONFLICT` при удалении или `moveToArchive` означает, что часы
-   операции не покрывают предыдущие изменения данных. Это не доказательство
-   конкретной потери. `serverSeq` — позиция операции, `operationId` — только
-   для точного совпадения с очередью. Неподдержанный предшествующий `BATCH`
-   может остановить replay раньше, ещё до проверки каскада.
-   Остановить запись, сохранить независимые копии до дальнейшего sync, сверить
-   журнал, обе стороны связей, время и архивы. Не пропускать строку, не делать
-   автоматический restore или reset.
-4. **Практическая альтернатива** — явно выбранное `complete_task`, если цель
-   именно завершение. Это изменение статуса, не удаление и не защита от
-   последующей автоархивации. Для настоящего удаления при внешней координации
-   сначала синхронизировать все устройства и опустошить их очереди, остановить
-   прочих авторов, включая плагины и фоновые процессы, заново проверить дерево,
-   выполнить и сверить операцию, дать остальным получить результат до возобновления
-   правок. Недоступное устройство с отложенными записями исключает это допущение.
-   Это эксплуатационное условие, которое MCP не может установить по списку устройств.
-5. **Критерий допуска.** Для отказного режима проверить ноль POST и новых
-   записей очереди, в том числе при прямом вызове, повторе, рестарте и разрешённых
-   destructive operations. Для пересмотра ограничения нужен подтверждённый
-   upstream-контракт: атомарный отказ при смене базы либо ограниченное самим
-   получателем удаление с определённой судьбой оставшихся детей. Отдельно нужна
-   семантика поздних привязок: проверка курсора только на `DEL` не решает
-   `DEL → CRT`. Повторить оба порядка в Compose с независимым SP, раздельный
-   и совместный replay, потерю ответа и холодный старт. Сверять `A \ A′`,
-   сохранность `X`, проект и backlog, родителей, теги, секции, время и оба
-   архива. До этого подтверждённая доставка не снимает блокер целостности.
+1. **For arbitrary writers — rejection before write.** In [commands](../../src/commands.ts)
+   and [bulk scenario](../../src/flows.ts), reject execution of `delete_task`,
+   `batch_delete_tasks`, `archive_task` with `UNSUPPORTED` until the queue is created and
+   until the first element of the batch is processed. Keep `dryRun` as an evaluation on this
+   revision. Deletion of individual subtasks is already
+   [excluded](../../src/hierarchy.ts#L12-L23); do not open it as a workaround.
+   `SP_ALLOW_DESTRUCTIVE_OPERATIONS` grants permission, but not exclusivity. An empty list
+   `sessionDays` does not exclude changes to the tree structure.
+2. **Unified verification in [Write Engine](../../src/client.ts).** Verify actions
+   `deleteTask`, `deleteTasks`, `moveToArchive` before `prepare`/saving and during `transmit`
+   prior to POST. Simply hiding entries in `tools/list` is insufficient. Retry commands,
+   `sync_push` and `sync_now` with IDs go through `pending().resume`. For older entries,
+   retain verification by reading the original ID, author, metadata, time, ciphertext, and
+   operation result at the position. In case of uncertainty, preserve the encrypted queue, do
+   not retry, and do not modify timestamps. Independently verify permissions for verification
+   and removal of confirmed entries.
+3. **After possible POST** store a strict [replay MCP](../../src/state.ts#L444-L525).
+   `CASCADE_CONFLICT` upon deletion or `moveToArchive` means that the operation clock does not
+   cover previous data changes. This is not proof of specific loss. `serverSeq` is the
+   operation position, `operationId` is for exact queue matching. An unsupported preceding
+   `BATCH` may stop replay before cascade verification. Stop writing, preserve independent
+   copies until further sync, verify the journal, relationships, timestamps, and archives on
+   both sides. Do not skip the line, do not perform automatic restore or reset.
+4. **Practical alternative** — explicitly selected `complete_task`, if the goal is actual
+   completion. This is a status change, not deletion, and does not prevent subsequent
+   auto-archiving. For true deletion, external coordination is required: first synchronize all
+   devices and clear their queues, stop other writers including plugins and background
+   processes, re-check the tree, perform and verify the operation, allow others to receive the
+   result before resuming edits. A device with pending entries excludes this assumption. This
+   operational condition cannot be established by MCP based on a list of devices.
+5. **Acceptance criteria.** In denial mode verify zero POST requests and zero new queue
+   entries, including direct calls, retries, restarts and cases with destructive operations
+   enabled. Revisiting the limit requires a verified upstream contract: atomic refusal on a
+   base change or deletion limited by the receiver with defined handling of surviving
+   children. Late links also need defined semantics: a cursor check only on `DEL` cannot solve
+   `DEL → CRT`. Repeat both orders in Compose with an independent SP client, separate and
+   combined replay, lost responses and cold start. Compare `A \ A′`, preservation of `X`,
+   project and backlog, parents, tags, sections, time and both archives. Until then confirmed
+   delivery does not resolve the integrity blocker.
 
 [sp]: https://github.com/super-productivity/super-productivity/tree/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8
 [http]: https://github.com/super-productivity/super-productivity/blob/6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8/packages/shared-schema/src/supersync-http-contract.ts#L56-L104

@@ -1,42 +1,44 @@
-# supersync-mcp · готовность к выпуску
+# supersync-mcp · Release readiness
 
-## 29.12.2026 · локальный 1.0.0 — GO для согласованного профиля
+[Русский](readiness-report.ru.md) · [Documentation](README.md)
 
-**Production Readiness: 95/100.** [Пакет, SHA-256 и ограничения](release/local-1.0.0.md)
-· [журнал проверок](implementation-progress.md). Решение относится к локальному
-архиву `aaaaee07`, без публикации. Проверки RC применены после побайтного
-сравнения: изменились README и версия в двух файлах.
+## 29.12.2026 · local 1.0.0 — GO for the agreed profile
 
-|Gate|Итог|Основание|
+**Production Readiness: 95/100.** [Package, SHA-256 and limits](release/local-1.0.0.md) ·
+[verification log](implementation-progress.md). This decision concerns the unpublished local
+archive `aaaaee07`. RC evidence was carried forward after comparing the bytes: only the README
+and the version in two files changed.
+
+|Gate|Result|Reason|
 |---|---|---|
-|G1 API|PASS|4/4 неизменных снимка, 164 инструмента, проверка SHA-256 в CI|
-|G2 Функции|PASS|1.0.0 Node 26: 531/531 с Compose, клиентами и benchmark. RC: [40/40 E2E](e2e-acceptance-matrix.md), Web 23/23, облако 52/52 чтений и применимые циклы|
-|G3 Безопасность|PASS с ограничением|[Независимые ревью](release/security-audit.md), замечания закрыты, 0 известных уязвимостей production-зависимостей. Для неизменной Git-истории использован предыдущий аудит; повтор заблокирован|
-|G4 Надёжность|PASS|[Soak RC](reliability.md) 24 ч 26 с, 2870 обновлений, контроль рестартов, отказов и дублей|
-|G5 Upstream|PASS|SP 20.4.0, схема 4, Compose и официальный сервис. [Web на прежнем устройстве](live.md), аудит 3262; новый 21-й автор не прошёл|
-|G6 Обновления|PASS|[4 маршрута × 6 вариантов](release/upgrade-test.md), 24/24|
-|G7 Дистрибуция|PASS|Идентичные tgz Node 24.0.0 и 26.13.0, test:pack по 16/16, чистая установка, локальный registry, SBOM, 7/7 файлов|
-|G8.1 Права|PASS после ручной сверки|1.0.0: 873/873 прямых отказа. RC: 2605 вызовов, 174/174 ограничений без записи. Строгий скрипт FAIL на [строке 720](release/g8-assessment.md); проверены отдельно код и контракт четырёх чтений|
-|G8.2 Опыт агентов|PASS|694/720 (96,39%), 21 FAIL и 5 BLOCKED входят в знаменатель|
-|G9 Сопровождение|PASS|Проверены установка, версия, обновления, lint, check, docs:check. Опубликованы в дереве инструкции и границы поддержки|
+|G1 API|PASS|4/4 unchanged snapshots, 164 tools, SHA-256 verification in CI|
+|G2 Features|PASS|1.0.0 Node 26: 531/531 with Compose, clients, and benchmark. RC: [40/40 E2E](e2e-acceptance-matrix.md), Web 23/23, cloud 52/52 reads and applicable cycles|
+|G3 Security|PASS with a limitation|[Independent reviews](release/security-audit.md), findings resolved, 0 known production dependency vulnerabilities. The previous audit covered the unchanged Git history; repeating the scan was blocked.|
+|G4 Reliability|PASS|[Soak RC](reliability.md) 24 h 26 s, 2870 updates, restart control, rejections and duplicates verification|
+|G5 Upstream|PASS|SP 20.4.0, schema 4, Compose and official service. [Web on previous device](live.md), audit 3262; new 21st writer did not pass|
+|G6 Updates|PASS|[4 routes × 6 options](release/upgrade-test.md), 24/24|
+|G7 Distribution|PASS|Identical tgz Node 24.0.0 and 26.13.0, test:pack passed 16/16, clean installation, local registry, SBOM, 7/7 files|
+|G8.1 Permissions|PASS after manual review|1.0.0: 873/873 direct denials. RC: 2605 calls, 174/174 profile limits without writes. Strict script FAIL on [row 720](release/g8-assessment.md); the code and contract of four reads were checked separately.|
+|G8.2 Agent Experience|PASS|694/720 (96.39%), 21 FAIL and 5 BLOCKED included in the denominator|
+|G9 Maintenance|PASS|Installation, version, upgrades, lint, check and docs:check verified. The source tree includes instructions and support limits.|
 
-### Обоснование оценки
+### Scoring rationale
 
-Оценка для согласованного объёма по девяти категориям, независимо от доли
-успеха агентов. Каждый вычет относится к наблюдаемому ограничению.
+The score covers the agreed scope in nine categories, independently of the agent success rate.
+Each deduction corresponds to an observed limitation.
 
-|Категория|Баллы|Основание|
+|Category|Points|Basis|
 |---|---:|---|
-|Функции|14/15|155 поддержанных и 9 ограниченных инструментов|
-|Запись|14/15|Восстановление очереди проверено, составные операции не атомарны|
-|Sync|14/15|20 авторов, частичное разрешение конфликтов|
-|Облако|14/15|Общие настройки задач и порядок досок только в лаборатории|
-|SP|10/10|Оба направления и независимые состояния в пределах закреплённой ревизии|
-|Тесты|10/10|Полная регрессия, E2E, отказы, агенты и реальный Soak|
-|Безопасность|9/10|Эксклюзивность автора зависит от оператора, исторический скан не повторён|
-|Архитектура|5/5|Разделены транспорт, replay, команды и MCP, новых зависимостей времени исполнения нет|
-|Документация|5/5|Контракты, диагностика, эксплуатация, миграции и известные ограничения|
+|Features|14/15|155 supported and 9 limited tools|
+|Writes|14/15|Queue recovery verified; compound operations are not atomic|
+|Sync|14/15|20 authors, partial conflict resolution|
+|Cloud|14/15|Shared task settings and board order were tested only in the lab|
+|SP|10/10|Bidirectional sync and independent states within a pinned revision|
+|Tests|10/10|Full regression, E2E, failures, agents, and real Soak|
+|Security|9/10|Enforcing a single writer depends on the operator. The historical scan was not repeated.|
+|Architecture|5/5|Transport, replay, commands, and MCP are separated; no new runtime dependencies|
+|Documentation|5/5|Contracts, diagnostics, operation, migrations, and known limitations|
 
-Проверка публичной сборки и новой Git-истории — [отдельное решение](release/public-release-readiness.md).
-Результаты alpha и beta — исторические, см. [архив](readiness-history.md) и
-[проверки beta](release/beta-readiness.md).
+The public build and new Git history have a [separate
+assessment](release/public-release-readiness.md). Alpha and beta results are historical; see
+the [archive](readiness-history.md) and [beta checks](release/beta-readiness.md).
