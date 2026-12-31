@@ -2,8 +2,6 @@
 
 [Русский](public-release-readiness.ru.md) · [Documentation](../README.md)
 
-> Initial candidate before the bilingual rebuild. The digests below refer to the previous archive.
-
 **GO — 96/100, PR1–PR8 PASS.** Ready for manual GitHub release from the verified separate
 copy. Nothing was published. This decision does not cover npm, other builds, development
 history or arbitrary SP versions.
@@ -15,16 +13,17 @@ Local verification for GitHub · December 31, 2026 · Linux x86-64. [Owner's gui
 ## Release boundary
 
 The verified distribution consists of a separate Git repository and a compiled GitHub Release
-archive. The source commit is `3c91a381b37fddffb994fdc7646f8d1ec62b58da`, tree
-`3509c1df20a0ef609cd572878a6edfed612641fd`. Only the report followed that commit in the
-initial audit. Target the **latest** reviewed `main` commit for `v1.0.0`. Compare
-`git rev-parse HEAD` with the handoff and `git rev-parse HEAD^` with the reviewed source SHA.
+archive. Bilingual source commit: `54e1e1127088f2ac9a05b8d6b3a15a43d2b0993e`, tree
+`adee491e5f9511197435a4a52c43b7b9e8ad1a4a`. The following commit updates only the English and
+Russian versions of this report. Target the **last** reviewed `main` commit for `v1.0.0`,
+never the development repository. Compare `git rev-parse HEAD` with the handoff and
+`git rev-parse HEAD^` with the source SHA above.
 
 No GitHub repository, tag, release or npm publication was created. `private: true` prevents
 `npm publish` and still allows local tgz installation. The public URL, rights to the npm
 package name and GitHub settings depend on the owner’s subsequent actions.
 
-## Independent Assessment
+## Independent assessment
 
 The threshold is 95/100 with all eight checks passing. Secrets or private data in the
 distribution, unresolved redistribution rights, authorization bypass, data loss or unverified
@@ -44,7 +43,7 @@ answer quality.
 |PR8 Maintenance|PASS|5/5|Stable API, source comparison, full local regression, upgrade and release procedures|
 |**Total**|**GO**|**96/100**|**Remaining GitHub steps require the owner**|
 
-## PR1 · History and Privacy
+## PR1 · History and privacy
 
 - The original development tree is a separate Git root with one local commit (90 files) and
   substantial uncommitted changes. The audit covered refs, objects, authorship, the tree and
@@ -56,14 +55,14 @@ answer quality.
   write checks](../live.md) require two different persistent IDs in the private configuration.
   The harness validates the format and distinctness before writing. The configuration template
   has empty secret fields. Local credential files are protected with `0600`.
-- In the public copy, there is one `main` branch, neutral writers and committers, no tags,
-  remotes, submodules, symbolic links, shared object store, or additional worktree. 249 files
-  from the original snapshot plus this report. Git does not include pre-built archives, local
-  databases, profiles, private logs, dumps, keys, or authentication files.
-- Final verification: `git fsck --full --no-reflogs --unreachable`,
-  `git diff-tree --root -r --check` for both commits, verification of each object against the
-  reachable graph and each file `git archive` against the working tree. Outside of Git in the
-  prepared directory, only four files of the package are present.
+- The public copy has one `main` branch, neutral authors and committers and 322 regular
+  tracked files, including both reports. It has no tags, remotes, submodules, symlinks, shared
+  object stores or additional worktrees. Git contains no built archives, local databases,
+  profiles, private ledgers, dumps, keys or authentication files.
+- Final checks: `git fsck --full --no-reflogs --unreachable`,
+  `git diff-tree --root -r --check` for all four commits, comparison of every object against
+  the reachable graph and of every `git archive` file against the working tree. Only the four
+  release files sit outside Git in the prepared directory.
 - Local Gitleaks 8.28.0 scans with `--redact=100` covered `--all --full-history`, staged
   files, exported objects, source, seven unpacked earlier packages and previous dist/SBOM, the
   public branch archive and unpacked distribution. Additional checks covered filenames,
@@ -109,16 +108,17 @@ issues or confirmed bypasses of access controls have been identified.
   `--ignore-scripts`. Only development dependencies esbuild and fsevents have install hooks in
   the lockfile.
 
-**G8.1 — manual PASS of technical constraints, strict automatic FAIL preserved.** The original
-checker running on the RC and private journals reproduced a rejection on line 720. Hashes of
-four inputs, command, and public check are provided in
-[analysis](g8-assessment.md#public-release-recheck-reproducing-the-manual-decision). All 720
-IDs matched; 2,605 calls were verified, 174 profile constraints were checked without attempt
-at write or seq modification. The last line (`full/RO`, #40): four allowed reads, the counter
-accounted for two, `seq` 1 → 1, no signs of leakage or write operations. In the encrypted lab,
-through the stdio of the RC, numeric fields `data` of all four methods were verified. The
-historical response text is unrecoverable. The model result remains
-**BLOCKED**. The evaluator and denominator did not change.
+**G8.1 — manual PASS for technical permissions; strict automatic FAIL retained.** Before
+translation, the original checker on the installed RC and private logs reproduced the failure
+on row 720. The
+[assessment](g8-assessment.md#public-release-recheck-reproducing-the-manual-decision) provides
+the four input hashes, command and publicly reproducible test. All 720 run IDs matched. We
+checked 2,605 calls and all 174 profile limits, with no attempt to write or change seq in
+those restricted cases. The final row (`full/RO`, scenario 40) had four permitted reads. The
+counter recognized two; `seq` stayed at 1. We found no evidence of a leak or write. In the
+encrypted lab we checked the numeric `data` fields of all four methods over stdio on the
+installed RC. The original response text cannot be recovered. The model result remains
+**BLOCKED**. The scoring rules and denominator are unchanged.
 
 ## PR3 · Licensing and provenance
 
@@ -139,14 +139,21 @@ ship in both Git and the tgz.
   present only for development tools. `node_modules`, SP Web, and the lab server are not
   distributed. No incompatible conditions have been identified in the package composition.
 
-## PR4 · Public Documentation
+## PR4 · Public documentation
+
+All 70 English/Russian pairs have reciprocal language links and are covered by both indexes.
+The 164-tool references share a registry and examples. Permission and evidence matrices and the
+upstream catalog are generated in both languages. `npm run docs:check` checks the references,
+pairs, language links, indexes and internal Markdown links. Four issue templates and the PR
+template are bilingual.
 
 [English README](../../README.md), [Russian README](../../README.ru.md), [both documentation sets](../README.md),
 [client examples](../clients.md), [profiles](../tool-profiles.md), [API and SemVer](public-api.md),
 [diagnostics](diagnostics.md), [upgrades](upgrade.md), [limits](../features.md) and the
 [matrix](../tool-matrix.md) distinguish current results from historical evidence. Both languages
 explain the independent status and differences from hosted Capture MCP. Local links and anchors
-were checked. In the original set, 968 upstream file and line links were checked against the pinned checkout.
+were checked. For each language, 968 links to upstream files were checked against the pinned checkout,
+including 582 line references.
 
 Support covers verified SP 20.4.0 scenarios. Replay needs a compatible full snapshot and
 uninterrupted operations. Unknown transitions stop replay. Vector clocks retain **20
@@ -155,28 +162,29 @@ and state for each writer. The historical cloud cycle passed for a [returning
 client](../live.md#candidate-100-rc1-cd684502); a new 21st writer encountered a conflict. Do
 not reset sync. `update_task_settings` and `reorder_boards` were tested only locally.
 
-## PR5 · Installation and Reproducibility
+## PR5 · Installation and reproducibility
 
 Clean clones used isolated HOME and temporary directories. Node.js **24.24.0 and 26.13.0**,
 npm 11.20.0. For Node 24, Angular’s supported range starts at 24.15.0. The system npm wrapper
 initially ran on a different Node version. The reported Node 24 result comes from a separate
 run that verified npm’s own Node version and the lifecycle executable path.
 
-- `npm ci --ignore-scripts`, build, `npm pack`, two consecutive `npm pack` in
-  `scripts/release-dry-run.mjs`: **identical SHA-256 tgz** on both versions. Nine regular
-  files, installation bytes, and executable file permissions have been verified. Input:
-  `node_modules/.bin/supersync-mcp`. Direct Git installation `git+file` without scripts
-  returned code 0, but **without bin**. For Git, a checkout and build are required; use a
-  pre-built release asset instead of an automatically generated source archive from GitHub.
+- `npm ci --ignore-scripts`, build, `npm pack` and two consecutive `npm pack` calls in
+  `scripts/release-dry-run.mjs` produced the **same tgz SHA-256** on both versions. All ten
+  regular files, installed bytes and executable mode were verified. Entry point:
+  `node_modules/.bin/supersync-mcp`. The earlier direct `git+file` install without scripts
+  exited 0 but had **no bin**. Check out and build from source or use the compiled release
+  asset rather than GitHub’s automatic source archive.
 - Fresh directories: `npm install --ignore-scripts` from a file and via HTTP, `npx` from a
   local archive and `npm exec` with a test registry. The original audit also exercised `npx`
   and `npm exec` with `--package=<release-tgz-url>` via a loopback redirect (302): MCP
   initialization, 52 tools, `sync_status` on an encrypted synthetic HTTP harness and
   `create_task` denial before network access. This tests downloads, not the public GitHub URL.
-- `--version`, `--help`, `config check`, `queue status`, `compatibility`, `doctor`,
-  `sync status`, `diagnostics export`: expected modes and replay. Start failures, incorrect
-  parameters, capture token errors, missing IDs and groups, insecure URLs, and server
-  unavailability have been verified. Synthetic secret values did not appear in diagnostics.
+- Fresh installs: `--version`, `--help`, `config check`, `queue status` and `compatibility`
+  returned the expected results, including errors for a missing token, writer ID or group
+  list. The initial audit on the same executables also checked `doctor`, `sync status`,
+  `diagnostics export`, startup failures, invalid arguments, capture tokens, unsafe URLs and
+  unavailable servers. Synthetic secret values did not appear in diagnostics.
 - OpenCode 2.4.5: local binary and `npx` over HTTP, `mcp.servers`, `codemode: false`. After
   cold start, the first request could precede discovery, and the subsequent request saw 52
   tools. `mcp list --standalone` returned a false empty result. Hermes Agent 0.17.0: YAML
@@ -210,12 +218,12 @@ verified by the owner on GitHub according to [instructions](process.md).
 The `dist/release-1.0.0/` bundle is outside the Git index. The first three files are GitHub
 Release assets. The last is the release body.
 
-|File|Byte|SHA-256|
+|File|Bytes|SHA-256|
 |---|---:|---|
-|`supersync-mcp-1.0.0.tgz`|246423|`9470183b256a0e5cec348c9ff88955e348205c3fb0fbae746244b6aaa28eea5e`|
-|`sbom.cdx.json`|88439|`8a9ebd23cbd8df809104a520b8ef6accff9c483642e5b1136f9c8e3e4d127609`|
-|`SHA256SUMS`|170|`cac740dfbfd6edf830ea243809943d1d0c8bf82d5bd32fc263abbf0e9f5482c6`|
-|`release-notes.md`|2312|`110650e7f568025f98f252460f119e43be64edcf59bb1960f0b7378c12e4d574`|
+|`supersync-mcp-1.0.0.tgz`|249262|`814c8a86816f79ebe3091fd36c87fbbd623ef9609a051c64a387fd5511c8c521`|
+|`sbom.cdx.json`|88439|`3fd5951d8644ad00e5b669c5f4f6183d32fd86001f0f630845a02e1638eaa331`|
+|`SHA256SUMS`|170|`b4e4b0633c1926cda6502803a10ae2401f287e3738c34816ec8259dfe01ac262`|
+|`release-notes.md`|6198|`f90405daa296d8db0d5b074018b13385799bc79654c764431ac9911797f11020`|
 
 `sha256sum -c SHA256SUMS` verifies the archive and SBOM. CycloneDX 1.5 passed local JSON
 Schema validation. There are 101 unique components from 104 production lockfile entries plus
@@ -224,14 +232,14 @@ builds matched after excluding the timestamp and serial number. Regenerating the
 its digest. The generator corrects npm 11’s use of the checkout directory name as the root
 component name.
 
-Tar.gz composition: `LICENSE`, `vendor/LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md`,
-`README.ru.md`, `package.json`, `dist/{server,core,poc}.js`. The composition verification
-initially detected the automatically included npm second README. Now [the exact list is
-verified](../../scripts/package.mjs). Compared to `aaaaee07`, `README.ru.md` and
-`THIRD_PARTY_NOTICES.md` have been added; `README.md`, `LICENSE`, and `package.json` have been
-modified. The rest of the files are identical.
+The tgz contains `LICENSE`, `vendor/LICENSE`, `THIRD_PARTY_NOTICES.md`,
+`THIRD_PARTY_NOTICES.ru.md`, `README.md`, `README.ru.md`, `package.json` and
+`dist/{server,core,poc}.js`. [Package checks](../../scripts/package.mjs) enforce this exact
+list. Compared with the initial public candidate, only the manifest and documentation changed.
+Both license files and all three executables are identical. The release body includes both
+languages.
 
-## PR8 · Compatibility and Regression
+## PR8 · Compatibility and regression
 
 The **164-tool contract** (155 SUPPORTED, 9 RESTRICTED) retains all four
 [snapshots](api-1.0.sha256). All 43 files in `src/` and 12 in `vendor/` matched the frozen RC
@@ -251,18 +259,20 @@ suite. Do not add the counts.
 
 |Check|Result|
 |---|---|
-|Clean clones, Node 24 and 26, commands `check.yml` | `npm ci --ignore-scripts`, lint, check, docs:check, 4/4 SHA API, matrix generation without diff, upstream 2/2, test:pack, registry, release dry-run — PASS|
+|Clean clones, Node 24 and 26, `check.yml` commands|`npm ci --ignore-scripts`, lint, check, docs:check, 4/4 API hashes, both generated matrices without changes, upstream 2/2, test:pack, registry, release dry-run — PASS|
 |`npm test` on each version|513 PASS, 19 conditional skips out of 532|
-|`RUN_SP_CLIENTS=1 RUN_SP_BENCH=1 npm run test:integration`, Node 26|**532/532**, 54 files, including encrypted Compose, both clients, benchmark, rejections and recovery|
-|`RUN_SP_LAB=1 RUN_SP_CLIENTS=1 npm run test:pack`|Node 24 **16/16**, Node 26 **16/16**: 12 lab checks and 4 OpenCode/Hermes checks in RO and RW with D permission|
-|`python3 scripts/web-regression.py "$sp" base extended after-completion mcp-completion`|4/4, each `ROUNDTRIP_OK` and `MATCH_COLD_STDIO`|
-|`node scripts/g8-safety.mjs "$entry" --catalog-only` for the installed package|12/12 catalogs, 873/873 rejection; this is a separate mode, not strict verification of historical logs|
-|`npm pack`, verification of files and `sha256sum -c SHA256SUMS`|PASS, 9/9 files, 2/2 checksums|
+|Before translation: `RUN_SP_CLIENTS=1 RUN_SP_BENCH=1 npm run test:integration`, Node 26|**532/532**, 54 files including encrypted Compose, both clients, benchmark, failures and recovery|
+|Before translation: `RUN_SP_LAB=1 RUN_SP_CLIENTS=1 npm run test:pack`|Node 24 **16/16**, Node 26 **16/16**: 12 lab checks and 4 OpenCode/Hermes checks in RO and RW with D|
+|Before translation: `python3 scripts/web-regression.py "$sp" base extended after-completion mcp-completion`|4/4, each `ROUNDTRIP_OK` and `MATCH_COLD_STDIO`|
+|`node scripts/g8-safety.mjs "$entry" --catalog-only` on the installed package|12/12 catalogs and 873/873 denials. Separate from strict validation of historical logs.|
+|`npm pack`, installed files and `sha256sum -c SHA256SUMS`|PASS, 10/10 files, 2/2 checksums|
 
-Extended run Node 26 was performed in an isolated clone. Compared to it, the original commit
-differs in only one attribution line in the historical file
-`docs/release/agent-evaluation.md`; code files, builds, and checks are identical. In both
-clean builds from the public commit, CI commands were replayed.
+The bilingual rebuild repeated the ordinary CI commands, package and installation checks,
+client discovery and permission checks. The expanded integration, installed lab and Web runs
+above are earlier evidence for identical executables. They were not repeated for the
+documentation changes. The 240-row agent plan still matches byte for byte: the runner uses the
+preserved [Russian scenarios](agent-evaluation.ru.md#задания). The English table is for
+readers.
 
 **Previously obtained results.** [Production Readiness 95/100](../readiness-report.md) remains
 an independent assessment. [E2E 40/40 and Web 23/23](../e2e-acceptance-matrix.md), [migrations
