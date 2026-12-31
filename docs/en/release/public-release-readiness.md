@@ -2,9 +2,11 @@
 
 [Русский](../../ru/release/public-release-readiness.md) · [Documentation](../README.md)
 
-**GO for manual GitHub release.** Use the single working repository `sp-toolkit-mcp`, branch `main`. [Owner instructions](process.md). Never push the private archive. No publication or remote changes. npm remains gated by `private: true`.
+**GO for manual GitHub release.** Use the single working repository `sp-toolkit-mcp`, branch `main`. [Owner instructions](process.md). Never push the private archive. Pre-push assessment. npm remains gated by `private: true`.
 
-Source commit: `0fdb9b0db1c009475174f43ce4f641e6a3983acf`. The next commit changes only the two reports.
+Source commit: `58051b2d26d18ba0059410ddfc135dedbd0431db`. The next commit changes only the two reports.
+
+After the README update we repeated documentation checks, build and installation on Node.js 26, npm audit, actionlint and Gitleaks. Only the two READMEs changed in the tgz. Extended results below refer to build `0fdb9b0` with identical executables.
 
 - Node.js 24.24.0 and 26.13.0: lint, types, 70 documentation pairs, API snapshots, 164-tool matrix, upstream 2/2, ordinary tests 514 passed and 19 conditional skips each. Installed package: 16/16 each, including OpenCode and Hermes. Local registry and npx passed.
 - 12 catalogs and 873 expected denials. Node.js 26: 533/533 with coverage, 12/12 upgrades from alpha.3 and RC, Web base + extended 2/2. The existing loopback lab used its previous name; the renamed Compose configuration passed `config`.
@@ -14,10 +16,10 @@ Source commit: `0fdb9b0db1c009475174f43ce4f641e6a3983acf`. The next commit chang
 Files in `dist/release-1.0.0/` (SHA-256):
 
 ```text
-3898b178060283978ebbe536bf29873cbc463a0bc5ee12683826e1e54ac6d744  SHA256SUMS
+340b17c22a03271413aa393d41143b88b4707096c7bc3576ff9ee405d488d916  SHA256SUMS
 ece45ca101ebcaf395381247f661aba372fd2f4fdf3e720bb186e302e054607e  release-notes.md
-3fc9f99dcc5242031c630c6a553525ce85c53affdf7f5151a388c7b585352a1f  sbom.cdx.json
-838cba38c4821dc4f4e92b323d6f7a8a986e040f17eef75cd6be38547f5565f6  sp-toolkit-mcp-1.0.0.tgz
+75e174155cfead8cd98a8a7405aa15ef7d7d49906b63e27c448faf468e0b468c  sbom.cdx.json
+eee7d2ce4c70b0d8aa42c2a26a2b70ee61aec28a84c201a08d91a915c39968f9  sp-toolkit-mcp-1.0.0.tgz
 ```
 
 ## Pre-rename audit archive · all sections below describe the previous build
