@@ -1,0 +1,39 @@
+name: Upstream compatibility
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Super Productivity branch, tag or SHA (empty = default branch)
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node --test test/upstream.node.mjs
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: super-productivity/super-productivity
+          ref: ${{ inputs.ref }}
+          path: upstream
+          persist-credentials: false
+      - run: git -C upstream fetch --no-tags --depth=1 origin 6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8
+      - run: node scripts/upstream.mjs upstream | tee upstream-report.json
+        shell: bash
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: upstream-report
+          path: upstream-report.json

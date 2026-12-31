@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "data": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "seq",
+        "checkedAt",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "INVALID_PARAMS",
+                "UNKNOWN_TOOL",
+                "AUTH",
+                "CONFIG",
+                "NETWORK",
+                "HTTP",
+                "CONTRACT",
+                "GAP",
+                "ORDER",
+                "E2EE",
+                "SCHEMA",
+                "CLOCK",
+                "APPLIED_REFRESH",
+                "APPLIED_OUTBOX",
+                "DECRYPT",
+                "SNAPSHOT",
+                "DELTA",
+                "UNSUPPORTED",
+                "NO_BASE",
+                "PAGE_LIMIT",
+                "REFERENCE",
+                "HIERARCHY",
+                "ARCHIVE",
+                "REDUCER",
+                "CASCADE_CONFLICT",
+                "MISSING_SLICE",
+                "NOT_FOUND",
+                "MISSING_TIME",
+                "RANGE",
+                "COUNTER",
+                "RESULT_LIMIT",
+                "RESPONSE_LIMIT",
+                "FORBIDDEN",
+                "EXCLUSIVE_REQUIRED",
+                "CONFLICT",
+                "REJECTED",
+                "UNCONFIRMED",
+                "OUTBOX",
+                "PENDING",
+                "BUSY",
+                "FAILED",
+                "CONFIRMATION_REQUIRED"
+              ]
+            },
+            "serverSeq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "operationId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
+        "lastAcceptedSeq": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "error",
+        "lastAcceptedSeq"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "checkedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "data": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "enum": [
+                "INVALID_PARAMS",
+                "UNKNOWN_TOOL",
+                "AUTH",
+                "CONFIG",
+                "NETWORK",
+                "HTTP",
+                "CONTRACT",
+                "GAP",
+                "ORDER",
+                "E2EE",
+                "SCHEMA",
+                "CLOCK",
+                "APPLIED_REFRESH",
+                "APPLIED_OUTBOX",
+                "DECRYPT",
+                "SNAPSHOT",
+                "DELTA",
+                "UNSUPPORTED",
+                "NO_BASE",
+                "PAGE_LIMIT",
+                "REFERENCE",
+                "HIERARCHY",
+                "ARCHIVE",
+                "REDUCER",
+                "CASCADE_CONFLICT",
+                "MISSING_SLICE",
+                "NOT_FOUND",
+                "MISSING_TIME",
+                "RANGE",
+                "COUNTER",
+                "RESULT_LIMIT",
+                "RESPONSE_LIMIT",
+                "FORBIDDEN",
+                "EXCLUSIVE_REQUIRED",
+                "CONFLICT",
+                "REJECTED",
+                "UNCONFIRMED",
+                "OUTBOX",
+                "PENDING",
+                "BUSY",
+                "FAILED",
+                "CONFIRMATION_REQUIRED"
+              ]
+            },
+            "serverSeq": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "operationId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "code"
+          ],
+          "additionalProperties": false
+        },
+        "lastAcceptedSeq": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "seq",
+        "checkedAt",
+        "data",
+        "error",
+        "lastAcceptedSeq"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

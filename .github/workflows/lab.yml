@@ -1,0 +1,75 @@
+name: Encrypted local regression
+on:
+  workflow_dispatch:
+    inputs:
+      web:
+        description: Run all 23 pinned Web profiles
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      NODE_TLS_REJECT_UNAUTHORIZED: '1'
+      SP_ROOT: ${{ github.workspace }}/upstream
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: super-productivity/super-productivity
+          ref: 6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8
+          path: upstream
+          persist-credentials: false
+      - run: node scripts/upstream.mjs upstream
+      - name: Compare copied sources and license with the pin
+        shell: bash
+        run: |
+          cmp vendor/LICENSE "$SP_ROOT/LICENSE"
+          for file in vendor/*.ts vendor/encryption/*.ts; do
+            package=sync-core
+            if [[ "$file" == vendor/supersync-http-* ]]; then package=shared-schema; fi
+            cmp "$file" "$SP_ROOT/packages/$package/src/${file#vendor/}"
+          done
+      - run: docker build -t supersync-mcp-lab:6104ba7 -f "$SP_ROOT/packages/super-sync-server/Dockerfile" "$SP_ROOT"
+      - if: inputs.web
+        working-directory: upstream
+        run: |
+          npm ci --ignore-scripts
+          HUSKY=0 npm run prepare
+          npm run buildFrontend:e2e
+          mkdir -p .tmp
+      - name: Reproduce generated upstream sources
+        if: inputs.web
+        run: |
+          node scripts/reducers.mjs "$SP_ROOT"
+          node scripts/oracle.mjs "$SP_ROOT" | cmp - test/oracle.js
+          node scripts/catalog.mjs "$SP_ROOT" | cmp - docs/research/operation-catalog.md
+          git diff --exit-code -- vendor/reducers.js
+      - name: Compose, installed package and browser regression
+        shell: bash
+        env:
+          WEB: ${{ inputs.web }}
+        run: |
+          export LAB_DB_PASSWORD="$(openssl rand -hex 32)"
+          export LAB_JWT_SECRET="$(openssl rand -hex 32)"
+          trap 'docker compose down' EXIT
+          docker compose up -d --wait --wait-timeout 180
+          export RUN_SP_LAB=1
+          RUN_SP_BENCH=1 npm run test:coverage -- --maxWorkers=4 --exclude 'upstream/**'
+          npm run test:pack
+          node scripts/registry-test.mjs
+          node scripts/release-dry-run.mjs
+          if [[ "$WEB" == true ]]; then
+            export CHROMIUM="$(command -v google-chrome)"
+            python3 scripts/web-regression.py "$SP_ROOT"
+          fi

@@ -1,0 +1,59 @@
+{
+  "name": "supersync-mcp",
+  "version": "1.0.0",
+  "description": "Independent stdio MCP server for Super Productivity via encrypted SuperSync",
+  "license": "MIT",
+  "bin": {
+    "supersync-mcp": "dist/server.js"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist/core.js",
+    "dist/server.js",
+    "dist/poc.js",
+    "vendor/LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit --target es2023 --module preserve --types node --skipLibCheck --allowJs src/*.ts test/*.ts",
+    "build": "esbuild server=src/main.ts poc=src/poc.ts --bundle --platform=node --format=esm --packages=external --splitting --outdir=dist --chunk-names=core",
+    "pretest": "npm run build",
+    "test:integration": "RUN_SP_LAB=1 npm test",
+    "test:e2e": "npm run build && node scripts/browser.mjs",
+    "test:live": "npm run build && node scripts/live.mjs",
+    "test:live:write": "npm run build && node scripts/live.mjs --write",
+    "test:pack": "node scripts/package.mjs",
+    "test:bench": "RUN_SP_BENCH=1 vitest run test/performance.test.ts --reporter=verbose --silent=false",
+    "docs": "node scripts/tools.mjs",
+    "docs:check": "node scripts/tools.mjs --check",
+    "test:coverage": "RUN_SP_LAB=1 npm test -- --coverage --coverage.include=src/**",
+    "lint": "oxlint src scripts test/*.ts",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@ngrx/entity": "22.0.1",
+    "@ngrx/store": "22.0.1",
+    "@noble/ciphers": "2.5.0",
+    "hash-wasm": "4.13.0",
+    "rxjs": "7.8.2",
+    "uuidv7": "1.0.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@vitest/coverage-v8": "4.1.12",
+    "esbuild": "0.28.1",
+    "oxlint": "1.99.0",
+    "prettier": "3.10.3",
+    "typescript": "^6.0.0",
+    "vitest": "^4.1.0"
+  }
+}

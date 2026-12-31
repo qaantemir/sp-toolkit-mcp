@@ -1,0 +1,38 @@
+name: Prepare release files
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    environment: release-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+      - run: sha256sum -c docs/release/api-1.0.sha256
+      - run: npm run test:pack
+      - name: Build and verify local release files
+        shell: bash
+        run: |
+          dir=$(node scripts/release-dry-run.mjs | awk 'NR == 1 {print $1}')
+          test -d "$dir"
+          cmp supersync-mcp-1.0.0.tgz "$dir/supersync-mcp-1.0.0.tgz"
+          cd "$dir"
+          sha256sum -c SHA256SUMS
+          echo "bundle=$dir" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: release-review-${{ github.sha }}
+          path: ${{ env.bundle }}
+          if-no-files-found: error
+          retention-days: 7

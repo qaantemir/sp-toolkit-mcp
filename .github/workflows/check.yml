@@ -1,0 +1,49 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  contract:
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        node: [24, 26]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+      - run: npm run lint
+      - run: npm run check
+      - run: npm run docs:check
+      - run: sha256sum -c docs/release/api-1.0.sha256
+      - run: node scripts/matrix.mjs
+      - run: git diff --exit-code -- docs/tool-matrix.md
+      - run: npm test
+      - run: node --test test/upstream.node.mjs
+      - run: npm run test:pack
+      - run: node scripts/g8-safety.mjs dist/server.js --catalog-only
+      - run: node scripts/registry-test.mjs
+      - run: node scripts/release-dry-run.mjs
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan history locally, with redaction
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz -o scanner.tgz
+          echo 'a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb  scanner.tgz' | sha256sum -c -
+          tar -xzf scanner.tgz gitleaks
+          ./gitleaks git --redact=100 --log-opts="--all --full-history" "$GITHUB_WORKSPACE"
