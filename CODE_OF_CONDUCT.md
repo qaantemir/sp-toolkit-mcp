@@ -1,6 +1,6 @@
 # Community conduct
 
-[Русский](CODE_OF_CONDUCT.ru.md) · [Documentation](docs/README.md)
+[Русский](CODE_OF_CONDUCT.ru.md) · [Documentation](docs/en/README.md)
 
 Be respectful, explain technical disagreements with evidence, and help
 newcomers reproduce results. Harassment, threats, discrimination and

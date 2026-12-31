@@ -1,6 +1,6 @@
 # Security policy
 
-[Русский](SECURITY.ru.md) · [Documentation](docs/README.md)
+[Русский](SECURITY.ru.md) · [Documentation](docs/en/README.md)
 
 Security reports are in scope for the latest 1.0.x release (initially 1.0.0).
 Older prereleases and unverified upstream revisions have no support commitment.
@@ -39,5 +39,5 @@ its provider and check pending operations before changing local state.
   Large journals can exceed memory or replay budgets. Unknown transitions
   block progress; never reset sync to bypass a rejection.
 
-[Threat model](docs/security.md) · [Recovery](docs/release/upgrade.md) ·
-[Review history and remediation](docs/release/security-audit.md)
+[Threat model](docs/en/security.md) · [Recovery](docs/en/release/upgrade.md) ·
+[Review history and remediation](docs/en/release/security-audit.md)

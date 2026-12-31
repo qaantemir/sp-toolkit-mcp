@@ -1,9 +1,9 @@
 # Support
 
-[Русский](SUPPORT.ru.md) · [Documentation](docs/README.md)
+[Русский](SUPPORT.ru.md) · [Documentation](docs/en/README.md)
 
-Start with [setup](README.md#quick-start), [client configuration](docs/clients.md),
-[diagnostics](docs/release/diagnostics.md) and the [compatibility matrix](docs/upstream-matrix.md).
+Start with [setup](README.md#quick-start), [client configuration](docs/en/clients.md),
+[diagnostics](docs/en/release/diagnostics.md) and the [compatibility matrix](docs/en/upstream-matrix.md).
 For usage questions use Discussions if enabled. Use Issues for reproducible
 bugs, compatibility reports, feature requests and documentation corrections.
 This is an independent community project; there is no support SLA.

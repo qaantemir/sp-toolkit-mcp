@@ -24,7 +24,7 @@ jobs:
       - run: npm run docs:check
       - run: sha256sum -c docs/release/api-1.0.sha256
       - run: node scripts/matrix.mjs
-      - run: git diff --exit-code -- docs/tool-matrix.md docs/tool-matrix.ru.md
+      - run: git diff --exit-code -- docs/en/tool-matrix.md docs/ru/tool-matrix.md
       - run: npm test
       - run: node --test test/upstream.node.mjs
       - run: npm run test:pack

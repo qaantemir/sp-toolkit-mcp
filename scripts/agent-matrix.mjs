@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 // The measured prompts and oracles are the original Russian fixtures.
-const text = readFileSync(new URL('../docs/release/agent-evaluation.ru.md', import.meta.url), 'utf8');
+const text = readFileSync(new URL('../docs/ru/release/agent-evaluation.md', import.meta.url), 'utf8');
 const cases = text.split('\n').filter(line => /^\|\d/.test(line)).map(line => {
   const [, id, group, mode, prompt, oracle, end] = line.split('|');
   assert(end === '' && prompt && oracle && ['RO','RW','D','X'].includes(mode), line);

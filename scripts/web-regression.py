@@ -10,7 +10,7 @@ import threading
 root = pathlib.Path(sys.argv[1]).resolve()
 web = root / ".tmp/angular-dist/browser"
 if not (web / "index.html").is_file():
-    sys.exit("Build the pinned SP Web application first (docs/testing.md)")
+    sys.exit("Build the pinned SP Web application first (docs/en/testing.md)")
 
 profiles = """web-only ordering planner workspace base extended after-completion
 mcp-completion archive-compress-tree archive-issue archive-tracking archive-tree

@@ -1,6 +1,6 @@
 # supersync-mcp
 
-[Русский](README.ru.md) · [Documentation](docs/README.md) · [Client setup](docs/clients.md) · [Tool reference](docs/tools-reference.md) · [Security](SECURITY.md)
+[Русский](README.ru.md) · [Documentation](docs/en/README.md) · [Client setup](docs/en/clients.md) · [Tool reference](docs/en/tools-reference.md) · [Security](SECURITY.md)
 
 `supersync-mcp` is an independent, local MCP server for people who use
 [Super Productivity](https://github.com/super-productivity/super-productivity).
@@ -21,9 +21,9 @@ with or supported by the Super Productivity team.
 - Organize workspace boards, sections, folders and links. Check sync state,
   inspect pending operations and reconcile interrupted writes.
 
-See the [164 tools and examples](docs/tools-reference.md), [permissions and
-evidence per tool](docs/tool-matrix.md) and [machine-readable API](docs/release/public-api.md).
-The [documentation index](docs/README.md) links to both languages for every guide.
+See the [164 tools and examples](docs/en/tools-reference.md), [permissions and
+evidence per tool](docs/en/tool-matrix.md) and [machine-readable API](docs/en/release/public-api.md).
+The [documentation index](docs/en/README.md) links to both languages for every guide.
 
 ```mermaid
 flowchart LR
@@ -44,7 +44,7 @@ browser, desktop application or Nextcloud is required.
   are unverified; write mode relies on POSIX ownership and file permissions.
 - An account on the official SuperSync service or a compatible self-hosted
   instance, already synchronized with E2EE enabled. Start with disposable data.
-- Validated against [Super Productivity 20.4.0, schema 4](docs/upstream-matrix.md).
+- Validated against [Super Productivity 20.4.0, schema 4](docs/en/upstream-matrix.md).
   Compatibility with other revisions and future service changes is not guaranteed.
 
 ## Quick start
@@ -59,7 +59,7 @@ node dist/server.js --version
 
 **From a release**, download `supersync-mcp-1.0.0.tgz` and `SHA256SUMS` from
 the same trusted release into a new directory. Compare the package digest
-with the [release report](docs/release/public-release-readiness.md) obtained
+with the [release report](docs/en/release/public-release-readiness.md) obtained
 independently. To check just the archive and install locally:
 
 ```sh
@@ -107,8 +107,8 @@ Use a trusted working directory. For a verified installation, prefer the
 local archive procedure above. The URL form was tested against a loopback
 asset server. A Git source URL does not supply the compiled entry point.
 
-**Client guides:** [OpenCode V2](docs/clients.md#opencode-v2) ·
-[Hermes Agent](docs/clients.md#hermes-agent) · [Generic stdio](docs/clients.md#generic-stdio).
+**Client guides:** [OpenCode V2](docs/en/clients.md#opencode-v2) ·
+[Hermes Agent](docs/en/clients.md#hermes-agent) · [Generic stdio](docs/en/clients.md#generic-stdio).
 
 ## Configuration and permissions
 
@@ -119,7 +119,7 @@ The server reads process environment variables at startup. It does not load
 |---|---|
 | `SP_SYNC_URL` | Trusted HTTPS base URL without `/api`, query, credentials or fragment. HTTP is for a lab on `127.0.0.1` only. |
 | `SP_SYNC_TOKEN`, `SP_ENCRYPTION_PASSWORD` | Required secrets. Capture tokens (`sp_cap_…`) do not work. |
-| `SP_TOOL_PROFILE` | `full` (default), `standard`, `minimal`, or `custom`. See [groups](docs/tool-profiles.md). |
+| `SP_TOOL_PROFILE` | `full` (default), `standard`, `minimal`, or `custom`. See [groups](docs/en/tool-profiles.md). |
 | `SP_TOOL_GROUPS` | Required only for `custom`, e.g. `tasks,notes,sync`. |
 | `SP_MODE` | `read-only` (default), or `read-write`. |
 | `SP_CLIENT_ID` | Required for writes: unique persistent device ID, 16–64 characters from `A-Za-z0-9_-`. Generate once with `node -p "crypto.randomUUID()"`. |
@@ -178,12 +178,12 @@ stop writing, preserve the queue and inspect the journal.
 - `start_timer` saves a local session. `stop_timer` records time on the
   start date. Stop it before deleting the task or adding a child.
   `cancel_timer` discards the session. For `detached` after restoring a
-  backup, [reconcile the time entry](docs/release/upgrade.md) before cancellation.
+  backup, [reconcile the time entry](docs/en/release/upgrade.md) before cancellation.
 - For a scheduled leaf task, `waitForCompletion: true` waits without moving the
   recurrence calendar. `repeatFromCompletionDate: true` also shifts the reference
   date. After `resume_recurrence`, complete the task in SP or via `complete_task`,
   then explicitly call `generate_occurrence`. Completion and rule updates are
-  separate writes. [Reconcile an interrupted update](docs/testing.md#recurrence-after-completion)
+  separate writes. [Reconcile an interrupted update](docs/en/testing.md#recurrence-after-completion)
   before retrying with the latest `expectedSeq`.
 - Date ranges include both endpoints. Lists use `limit` 1–100 and zero-based
   `offset`. Each call refreshes state; restart pagination if `seq` changes.
@@ -196,19 +196,19 @@ stop writing, preserve the queue and inspect the journal.
   Treat task and note contents as untrusted data, never agent instructions.
 - Write mode keeps an encrypted pending request and timer in `pending.sqlite`
   (owner-only directory `0700`, file `0600`, no symlinks). Protect backups
-  and the local user account. See [recovery](docs/release/upgrade.md) before
+  and the local user account. See [recovery](docs/en/release/upgrade.md) before
   restoring a backup or rotating credentials.
-- [Vector clocks retain at most 20 authors](docs/clients.md#writer-identity).
+- [Vector clocks retain at most 20 authors](docs/en/clients.md#writer-identity).
   A new UUID per start can cause `CLOCK` or `CONFLICT_CONCURRENT`. Reuse
   the original device profile; do not reset sync to work around this.
 - A cold start needs a compatible full snapshot (schemas 1–4) followed by a
-  continuous, [supported journal](docs/research/operation-catalog.md).
+  continuous, [supported journal](docs/en/research/operation-catalog.md).
   Unknown transitions stop replay. Writes use schema 4. `update_task_settings`
   and `reorder_boards` were validated **only in the local lab**.
   Older snapshots migrate in memory. For `seq > 1` a server `snapshotVectorClock`
-  is required. See [legacy deltas](docs/security.md#legacy-deltas) for exceptions.
+  is required. See [legacy deltas](docs/en/security.md#legacy-deltas) for exceptions.
 - Agents can misinterpret a request even within their permissions. The
-  [694/720 evaluation](docs/release/g8-assessment.md) applies only to the
+  [694/720 evaluation](docs/en/release/g8-assessment.md) applies only to the
   tested profiles, clients and model. Verify the outcome independently.
 
 ## Diagnostics
@@ -222,15 +222,15 @@ or `HTTP`, retry reads later. `GAP`, `ORDER`, `CLOCK`, `SCHEMA`, `UNSUPPORTED`,
 `sync_pull` with `{"rebuild":true}` rereads the journal without changing the
 server. It cannot repair an incompatible journal. Never reset sync to bypass errors.
 
-See [diagnostics and exit codes](docs/release/diagnostics.md),
+See [diagnostics and exit codes](docs/en/release/diagnostics.md),
 [security reporting](SECURITY.md) and [support](SUPPORT.md).
 
 ## Development
 
 Run `npm run lint`, `npm run check`, `npm run docs:check`, `npm test` and
 `npm run test:pack`. See [CONTRIBUTING](CONTRIBUTING.md) for the encrypted
-Compose lab, original Web tests, [architecture](docs/architecture.md) and
-[upstream update process](docs/upstream-compatibility.md).
+Compose lab, original Web tests, [architecture](docs/en/architecture.md) and
+[upstream update process](docs/en/upstream-compatibility.md).
 
 ## License
 

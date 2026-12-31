@@ -1,9 +1,9 @@
 # Как участвовать в проекте
 
-[English](CONTRIBUTING.md) · [Документация](docs/README.ru.md)
+[English](CONTRIBUTING.md) · [Документация](docs/ru/README.md)
 
-Используйте синтетические примеры. Изучите [архитектуру и ADR](docs/architecture.ru.md),
-[границы безопасности](SECURITY.ru.md) и [политику API](docs/release/public-api.ru.md).
+Используйте синтетические примеры. Изучите [архитектуру и ADR](docs/ru/architecture.md),
+[границы безопасности](SECURITY.ru.md) и [политику API](docs/ru/release/public-api.md).
 Об уязвимостях сообщайте конфиденциально, без публичных Issues и PR.
 
 ## Локальные проверки
@@ -32,7 +32,7 @@ npm audit
 
 ## Интеграционные тесты
 
-Следуйте [инструкции лаборатории](docs/testing.ru.md) на изолированной машине
+Следуйте [инструкции лаборатории](docs/ru/testing.md) на изолированной машине
 с Docker Compose, Python 3 и Chromium. Задайте `$sp` как путь к неизменённой
 копии закреплённой версии SP. Её Dockerfile используется для сборки сервера.
 `TEST_MODE` предназначен только для одноразовых данных. Создайте новые случайные
@@ -47,13 +47,13 @@ python3 scripts/web-regression.py "$sp" base extended
 
 Для запуска уже собранного Web-клиента нужен свободный порт 4242. Без имён
 профилей запускаются все 23. При изменении повторов включите `after-completion`
-и `mcp-completion`. После [установки обоих клиентов](docs/clients.ru.md)
+и `mcp-completion`. После [установки обоих клиентов](docs/ru/clients.md)
 задайте `HERMES_PYTHON` из окружения Hermes и выполните
 `RUN_SP_LAB=1 RUN_SP_CLIENTS=1 npm run test:pack`. Остановите через
 `docker compose down` только созданную вами лабораторию. Её база временная.
 
 Не проводите облачные тесты с личными данными, недоверенными PR или в общем CI.
-Использовать [облачный протокол](docs/live.ru.md) может только оператор с
+Использовать [облачный протокол](docs/ru/live.md) может только оператор с
 отдельным разрешением и выделенным синтетическим аккаунтом. Не передавайте
 учётные данные, содержимое операций, частные ID, БД, профили браузера, диалоги
 или необработанные логи. Не отключайте шифрование, не сбрасывайте удалённую
@@ -61,8 +61,8 @@ python3 scripts/web-regression.py "$sp" base extended
 
 ## Изменения API и upstream
 
-- Изучите [версии](docs/upstream-matrix.ru.md), [каталог](docs/research/operation-catalog.ru.md)
-  и [критерии E2E](docs/e2e-acceptance-matrix.ru.md). Опишите действие, SHA upstream,
+- Изучите [версии](docs/ru/upstream-matrix.md), [каталог](docs/ru/research/operation-catalog.md)
+  и [критерии E2E](docs/ru/e2e-acceptance-matrix.md). Опишите действие, SHA upstream,
   payload, reducers, effects, отказы и инварианты. Сравните полное и инкрементальное
   воспроизведение, проверьте оба направления с оригинальным SP.
 - Для каждого инструмента нужны строгая проверка входа, ограниченный ответ,
@@ -74,12 +74,12 @@ python3 scripts/web-regression.py "$sp" base extended
 - Явно проверяйте снимки и хеши. CI должен выявлять расхождения. После 1.0
   удаление инструмента, ужесточение требований ко входу или изменение смысла
   ошибок и параметров CLI требуют новой мажорной версии и инструкции по переходу.
-- Для генерации из [точной ревизии](docs/upstream-compatibility.ru.md) выполните
+- Для генерации из [точной ревизии](docs/ru/upstream-compatibility.md) выполните
   `npm ci --ignore-scripts` в чистой копии **upstream** с её lockfile.
   Из этого проекта запустите `node scripts/reducers.mjs "$sp"`,
   `node scripts/oracle.mjs "$sp" > test/oracle.js`,
-  `node scripts/catalog.mjs "$sp" > docs/research/operation-catalog.md` и
-  `node scripts/catalog.mjs "$sp" --ru > docs/research/operation-catalog.ru.md`.
+  `node scripts/catalog.mjs "$sp" > docs/en/research/operation-catalog.md` и
+  `node scripts/catalog.mjs "$sp" --ru > docs/ru/research/operation-catalog.md`.
   Сравните десять файлов с `packages/{sync-core,shared-schema}/src`,
   проверьте версии и лицензии встроенных зависимостей, SBOM и уведомления.
   Не редактируйте сгенерированный код вручную. Обновляйте все привязки
@@ -87,10 +87,11 @@ python3 scripts/web-regression.py "$sp" base extended
 
 ## Документация
 
-Изменяйте вместе `name.md` (английский) и `name.ru.md` (русский). Ссылки
+В корне сохраняйте имена `name.md` и `name.ru.md`.
+Изменяйте вместе `docs/en/name.md` (английский) и `docs/ru/name.md` (русский). Ссылки
 и якоря должны вести на страницы того же языка. Добавляйте новые страницы
-в оба [оглавления](docs/README.ru.md). Сохраняйте одинаковые идентификаторы,
-команды, результаты и свидетельства. [Русская таблица сценариев](docs/release/agent-evaluation.ru.md)
+в оба [оглавления](docs/ru/README.md). Сохраняйте одинаковые идентификаторы,
+команды, результаты и свидетельства. [Русская таблица сценариев](docs/ru/release/agent-evaluation.md)
 задаёт входные данные оценки. Английский перевод предназначен для читателей.
 Переводы описаний инструментов находятся в `scripts/tool-descriptions.ru.json`.
 Соберите оба справочника через `npm run docs` и обе матрицы через

@@ -1,6 +1,6 @@
 # supersync-mcp
 
-[English](README.md) · [Документация](docs/README.ru.md) · [Настройка клиентов](docs/clients.ru.md) · [Справочник инструментов](docs/tools-reference.ru.md) · [Безопасность](SECURITY.ru.md)
+[English](README.md) · [Документация](docs/ru/README.md) · [Настройка клиентов](docs/ru/clients.md) · [Справочник инструментов](docs/ru/tools-reference.md) · [Безопасность](SECURITY.ru.md)
 
 `supersync-mcp` — независимый локальный MCP-сервер для пользователей
 [Super Productivity](https://github.com/super-productivity/super-productivity).
@@ -22,9 +22,9 @@
 - Доски, секции, папки и ссылки. Проверка синхронизации, очереди
   и результатов прерванных операций.
 
-См. [164 инструмента с примерами](docs/tools-reference.ru.md), [права и результаты
-проверок](docs/tool-matrix.ru.md), [машиночитаемые схемы API](docs/release/public-api.ru.md).
-В [оглавлении](docs/README.ru.md) есть ссылки на обе версии каждой страницы.
+См. [164 инструмента с примерами](docs/ru/tools-reference.md), [права и результаты
+проверок](docs/ru/tool-matrix.md), [машиночитаемые схемы API](docs/ru/release/public-api.md).
+В [оглавлении](docs/ru/README.md) есть ссылки на обе версии каждой страницы.
 
 ```mermaid
 flowchart LR
@@ -44,7 +44,7 @@ Super Productivity можно закрыть. Дополнительный се�
   исправления. Другие ОС не проверены. Запись опирается на владельца и права файлов POSIX.
 - Аккаунт в официальном SuperSync или на совместимом собственном сервере,
   уже синхронизированный с включённым E2EE. Начните с тестовых данных.
-- Проверено с [Super Productivity 20.4.0, схема 4](docs/upstream-matrix.ru.md).
+- Проверено с [Super Productivity 20.4.0, схема 4](docs/ru/upstream-matrix.md).
   Совместимость с другими версиями или будущими изменениями сервиса не гарантируется.
 
 ## Быстрый старт
@@ -59,7 +59,7 @@ node dist/server.js --version
 
 **Из релиза** скачайте `supersync-mcp-1.0.0.tgz` и `SHA256SUMS` из одного
 доверенного выпуска в пустой каталог. Сверьте хеш пакета с независимо
-полученным [отчётом о выпуске](docs/release/public-release-readiness.ru.md).
+полученным [отчётом о выпуске](docs/ru/release/public-release-readiness.md).
 Чтобы проверить только архив и установить его локально:
 
 ```sh
@@ -107,8 +107,8 @@ node "$bin" doctor                     # читает и проверяет жу
 и выполните шаги выше. Вариант с URL проверен на локальном HTTP-стенде.
 Ссылка на исходники Git не даёт готового исполняемого файла.
 
-**Инструкции:** [OpenCode V2](docs/clients.ru.md#opencode-v2) ·
-[Hermes Agent](docs/clients.ru.md#hermes-agent) · [Другие клиенты stdio](docs/clients.ru.md#другие-клиенты-stdio).
+**Инструкции:** [OpenCode V2](docs/ru/clients.md#opencode-v2) ·
+[Hermes Agent](docs/ru/clients.md#hermes-agent) · [Другие клиенты stdio](docs/ru/clients.md#другие-клиенты-stdio).
 
 ## Настройки и права
 
@@ -119,7 +119,7 @@ node "$bin" doctor                     # читает и проверяет жу
 |---|---|
 | `SP_SYNC_URL` | Доверенный базовый HTTPS URL без `/api`, строки запроса, учётных данных и фрагмента. HTTP разрешён только на `127.0.0.1` в лаборатории. |
 | `SP_SYNC_TOKEN`, `SP_ENCRYPTION_PASSWORD` | Обязательные секреты. Токены Capture (`sp_cap_…`) не подходят. |
-| `SP_TOOL_PROFILE` | `full` (по умолчанию), `standard`, `minimal` или `custom`. См. [группы](docs/tool-profiles.ru.md). |
+| `SP_TOOL_PROFILE` | `full` (по умолчанию), `standard`, `minimal` или `custom`. См. [группы](docs/ru/tool-profiles.md). |
 | `SP_TOOL_GROUPS` | Требуется только для `custom`, например `tasks,notes,sync`. |
 | `SP_MODE` | `read-only` (по умолчанию) или `read-write`. |
 | `SP_CLIENT_ID` | Для записи: постоянный уникальный ID устройства, 16–64 символа из `A-Za-z0-9_-`. Сгенерируйте один раз: `node -p "crypto.randomUUID()"`. |
@@ -177,12 +177,12 @@ node "$bin" doctor                     # читает и проверяет жу
 - `start_timer` сохраняет локальную сессию, `stop_timer` записывает время на
   день начала. Перед удалением задачи или добавлением подзадачи остановите
   таймер. `cancel_timer` отбрасывает сессию. При `detached` после восстановления
-  копии [сверьте запись времени](docs/release/upgrade.ru.md) до отмены сессии.
+  копии [сверьте запись времени](docs/ru/release/upgrade.md) до отмены сессии.
 - Для запланированной задачи без подзадач `waitForCompletion: true` ждёт завершения,
   сохраняя календарь. `repeatFromCompletionDate: true` также меняет точку отсчёта.
   После `resume_recurrence` завершите задачу в SP или через `complete_task`,
   затем явно вызовите `generate_occurrence`. Завершение и перенос даты — отдельные
-  записи. [После обрыва](docs/testing.ru.md#повтор-от-завершения) сверьте
+  записи. [После обрыва](docs/ru/testing.md#повтор-от-завершения) сверьте
   состояние до повтора с актуальным `expectedSeq`.
 - Периоды включают обе даты. В списках `limit` равен 1–100, `offset` начинается
   с нуля. Каждый вызов обновляет состояние. Если `seq` меняется, начните с первой страницы.
@@ -196,18 +196,18 @@ node "$bin" doctor                     # читает и проверяет жу
 - При записи незавершённый запрос и таймер хранятся зашифрованными в `pending.sqlite`
   (каталог `0700`, файл `0600`, без символьных ссылок). Защитите резервные копии
   и локальную учётную запись. До восстановления или смены учётных данных прочтите
-  [инструкцию](docs/release/upgrade.ru.md).
-- [Векторные часы хранят до 20 авторов](docs/clients.ru.md#идентификатор-автора).
+  [инструкцию](docs/ru/release/upgrade.md).
+- [Векторные часы хранят до 20 авторов](docs/ru/clients.md#идентификатор-автора).
   Новый UUID при каждом запуске может привести к `CLOCK` или `CONFLICT_CONCURRENT`.
   Используйте исходный профиль устройства, не сбрасывайте синхронизацию.
 - Для холодного старта нужен полный снимок схемы 1–4 и непрерывный
-  [поддерживаемый журнал](docs/research/operation-catalog.ru.md). Неизвестные
+  [поддерживаемый журнал](docs/ru/research/operation-catalog.md). Неизвестные
   переходы блокируют чтение. Запись использует схему 4. `update_task_settings`
   и `reorder_boards` проверены **только в лаборатории**. Старые снимки мигрируют
   в памяти. При `seq > 1` нужен `snapshotVectorClock` сервера.
-  См. [исключения для старых дельт](docs/security.ru.md#старые-дельты).
+  См. [исключения для старых дельт](docs/ru/security.md#старые-дельты).
 - Агент может неверно понять запрос даже в пределах своих прав. Результат
-  [694/720](docs/release/g8-assessment.ru.md) относится только к проверенным
+  [694/720](docs/ru/release/g8-assessment.md) относится только к проверенным
   профилям, клиентам и модели. Проверяйте результат самостоятельно.
 
 ## Диагностика
@@ -221,7 +221,7 @@ node "$bin" doctor                     # читает и проверяет жу
 `{"rebuild":true}` перечитает журнал без изменения сервера, но не исправит
 несовместимый журнал. Не сбрасывайте синхронизацию ради обхода ошибки.
 
-См. [диагностику и коды выхода](docs/release/diagnostics.ru.md),
+См. [диагностику и коды выхода](docs/ru/release/diagnostics.md),
 [сообщение об уязвимостях](SECURITY.ru.md) и [поддержку](SUPPORT.ru.md).
 
 ## Разработка
@@ -229,7 +229,7 @@ node "$bin" doctor                     # читает и проверяет жу
 Запустите `npm run lint`, `npm run check`, `npm run docs:check`, `npm test` и
 `npm run test:pack`. В [руководстве для участников](CONTRIBUTING.ru.md)
 описаны зашифрованная лаборатория Compose, проверки оригинального Web-клиента,
-[архитектура](docs/architecture.ru.md) и [обновление upstream](docs/upstream-compatibility.ru.md).
+[архитектура](docs/ru/architecture.md) и [обновление upstream](docs/ru/upstream-compatibility.md).
 
 ## Лицензия
 

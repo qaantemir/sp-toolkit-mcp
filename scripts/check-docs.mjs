@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { existsSync, globSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 
 const pages = new Map();
 for (const name of ['README', 'AGENTS', 'CHANGELOG', 'CODE_OF_CONDUCT', 'CONTRIBUTING', 'SECURITY', 'SUPPORT', 'THIRD_PARTY_NOTICES']) {
@@ -16,14 +16,19 @@ for (const [file, text] of pages) {
 }
 
 for (const [file, text] of pages) {
-  const ru = file.endsWith('.ru.md');
-  const other = ru ? file.replace(/\.ru\.md$/, '.md') : file.replace(/\.md$/, '.ru.md');
+  const root = dirname(file) === '.';
+  const ru = root ? file.endsWith('.ru.md') : file.startsWith('docs/ru/');
+  const lang = ru ? 'ru' : 'en';
+  const other = root
+    ? file.replace(/(?:\.ru)?\.md$/, ru ? '.md' : '.ru.md')
+    : file.replace(`docs/${lang}/`, ru ? 'docs/en/' : 'docs/ru/');
+  assert(file !== other && (root || !file.endsWith('.ru.md')), `Unexpected documentation path: ${file}`);
   assert(pages.has(other), `Missing translation: ${other}`);
-  const toggle = `[${ru ? 'English' : 'Русский'}](${basename(other)})`;
+  const toggle = `[${ru ? 'English' : 'Русский'}](${relative(dirname(file), other)})`;
   assert(text.includes(toggle), `Missing language link in ${file}: ${toggle}`);
-  const index = ru ? 'docs/README.ru.md' : 'docs/README.md';
+  const index = `docs/${lang}/README.md`;
   if (file !== index) {
-    assert(pages.get(index).includes(`](${relative('docs', file)})`), `Missing ${file} in ${index}`);
+    assert(pages.get(index).includes(`](${relative(dirname(index), file)})`), `Missing ${file} in ${index}`);
   }
   const prose = text.replace(/```[^]*?```/g, '');
   for (const [, href] of prose.matchAll(/(?:\]\(|^\[[^\]]+\]: +)([^\s)]+)/gm)) {

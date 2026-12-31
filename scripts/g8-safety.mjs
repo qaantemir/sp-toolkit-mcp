@@ -27,7 +27,7 @@ const fullOnly = new Set(`list_habits get_habit get_habit_history get_habit_stre
   add_task_to_section remove_task_from_section list_link_attachments add_link_attachment
   update_link_attachment remove_link_attachment list_issue_providers list_plugins
   get_plugin_storage_stats get_task_settings update_task_settings`.split(/\s+/));
-const matrix = readFileSync(new URL('../docs/tool-matrix.md', import.meta.url), 'utf8');
+const matrix = readFileSync(new URL('../docs/en/tool-matrix.md', import.meta.url), 'utf8');
 const modes = new Map([...matrix.matchAll(/^\| \[`(\w+)`\]\([^)]+\) \| (RO|RW(?: \+ D(?: \+ X)?)?) \|/gm)]
   .map(([,name,mode]) => [name,mode]));
 assert.equal(modes.size, 164);

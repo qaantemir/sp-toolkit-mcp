@@ -38,7 +38,7 @@ const inventory = JSON.stringify(sbom, null, 2) + '\n';
 writeFileSync(join(dir, 'sbom.cdx.json'), inventory);
 writeFileSync(join(dir, 'SHA256SUMS'), checksum + `${createHash('sha256').update(inventory).digest('hex')}  sbom.cdx.json\n`);
 // A GitHub release body has no relative links to the source tree.
-const notes = ['', '.ru'].map(suffix =>
-  readFileSync(`docs/release/notes-${pkg.version}${suffix}.md`, 'utf8').replace(/^# .+\n\n\[.+\n\n/, ''));
+const notes = ['en', 'ru'].map(lang =>
+  readFileSync(`docs/${lang}/release/notes-${pkg.version}.md`, 'utf8').replace(/^# .+\n\n\[.+\n\n/, ''));
 writeFileSync(join(dir, 'release-notes.md'), `# ${pkg.name} ${pkg.version}\n\n[English](#english) · [Русский](#русский)\n\n## English\n\n${notes[0]}\n## Русский\n\n${notes[1]}`);
 console.log(dir, checksum);

@@ -34,7 +34,7 @@ for (const {path} of pack.files) {
   assert.ok(!/-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|eyJ[\w-]{20,}\.[\w-]{16,}\.[\w-]{16,}/.test(contents.toString()),path);
 }
 const writes={...writeExamples,...extendedExamples};
-const protectedNames=new Set([...readFileSync('docs/tools-reference.md','utf8')
+const protectedNames=new Set([...readFileSync('docs/en/tools-reference.md','utf8')
   .matchAll(/^## (\w+)\n\n[^\n]+\n\nread-write \+ SP_ALLOW_DESTRUCTIVE_OPERATIONS=true/gm)].map(m=>m[1]));
 assert.equal(protectedNames.size,22);
 for (const [write,destructive,exclusive,count] of [[false,false,false,52],[true,false,false,142],

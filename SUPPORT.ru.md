@@ -1,9 +1,9 @@
 # Поддержка
 
-[English](SUPPORT.md) · [Документация](docs/README.ru.md)
+[English](SUPPORT.md) · [Документация](docs/ru/README.md)
 
-Начните с [установки](README.ru.md#быстрый-старт), [настройки клиента](docs/clients.ru.md),
-[диагностики](docs/release/diagnostics.ru.md) и [матрицы совместимости](docs/upstream-matrix.ru.md).
+Начните с [установки](README.ru.md#быстрый-старт), [настройки клиента](docs/ru/clients.md),
+[диагностики](docs/ru/release/diagnostics.md) и [матрицы совместимости](docs/ru/upstream-matrix.md).
 Вопросы об использовании задавайте в Discussions, если раздел включён. Для
 воспроизводимых ошибок, проблем совместимости, предложений и исправлений
 документации используйте Issues. Это независимый проект сообщества без

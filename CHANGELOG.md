@@ -1,6 +1,6 @@
 # 1.0.0
 
-[Русский](CHANGELOG.ru.md) · [Documentation](docs/README.md)
+[Русский](CHANGELOG.ru.md) · [Documentation](docs/en/README.md)
 
 - First GitHub distribution: compiled stdio server, 164 tools, read-only by
   default, opt-in writes, encrypted recovery queue and profiles.
@@ -8,14 +8,14 @@
   examples, checksums and a CycloneDX inventory. The executable files match the local 1.0.0
   build. The archive digest changed.
 - The private cloud test harness now requires two explicit persistent writer
-  IDs for writes. See [live testing](docs/live.md).
+  IDs for writes. See [live testing](docs/en/live.md).
 
-[Release notes](docs/release/notes-1.0.0.md) · [Public readiness](docs/release/public-release-readiness.md)
+[Release notes](docs/en/release/notes-1.0.0.md) · [Public readiness](docs/en/release/public-release-readiness.md)
 
 ## 1.0.0 — local build
 
 Only the version and README changed from the RC. The 164 tools, profiles and queue formats
-are unchanged. [Results and limitations](docs/release/local-1.0.0.md).
+are unchanged. [Results and limitations](docs/en/release/local-1.0.0.md).
 
 # 1.0.0-rc.1 — local candidate
 
@@ -61,7 +61,7 @@ are unchanged. [Results and limitations](docs/release/local-1.0.0.md).
 - Version check of SQLite, query queue limit, and total replay volume.
 - Processing recovery of TODAY order in SP 20.4.0.
 - The live script stops running when TLS verification is disabled.
-- [Update and recovery](docs/release/upgrade.md).
+- [Update and recovery](docs/en/release/upgrade.md).
 
 # 0.1.0-alpha.3 · local build
 
@@ -90,7 +90,7 @@ are unchanged. [Results and limitations](docs/release/local-1.0.0.md).
   relationships are verified. `APPLIED_OUTBOX` distinguishes successful delivery from local
   cleanup failure. Link issuance and external ID rules are tightened.
 * Clean installation: 12 composition checks and 4 OpenCode and Hermes checks. [Verdicts for
-  two profiles and limitations](docs/readiness-report.md).
+  two profiles and limitations](docs/en/readiness-report.md).
 
 # 0.1.0-alpha.2 · local verification
 
@@ -106,8 +106,8 @@ are unchanged. [Results and limitations](docs/release/local-1.0.0.md).
 * Hierarchy, projects, backlog, tags, notes, archive, scheduler, reminders, recurrence rules,
   counters and time adjustments. Reducing time uses `Remove time spent`: `syncTimeSpent` with
   negative duration is rejected by SP.
-* Checked [clients](docs/clients.md) and [cloud exchange](docs/cloud-browser.md). Tool
-  boundaries — in [matrix](docs/tool-matrix.md). Status: NO-GO.
+* Checked [clients](docs/en/clients.md) and [cloud exchange](docs/en/cloud-browser.md). Tool
+  boundaries — in [matrix](docs/en/tool-matrix.md). Status: NO-GO.
 
 # 0.1.0-alpha.1 · Release notes for local testing
 

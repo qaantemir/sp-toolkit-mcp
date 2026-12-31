@@ -46,15 +46,15 @@ const state = [
 const ru = process.argv.includes('--ru');
 console.log(ru ? `# Сохраняемые действия · ${sha}
 
-[English](operation-catalog.md) · [Документация](../README.ru.md)
+[English](../../en/research/operation-catalog.md) · [Документация](../README.md)
 
 Статический индекс явных isPersistent:true в *.actions.ts. Вход creator ≠ сериализованный payload.
 Кандидаты обработчиков найдены по имени (R — reducer, M — meta, E — effect), не доказывают выполнение.
-«Частично» означает наличие литерала actionType в [replay](../../src/state.ts) или подключённых доменных модулях.
+«Частично» означает наличие литерала actionType в [replay](../../../src/state.ts) или подключённых доменных модулях.
 Остальные события блокируют чтение. Наличие литерала не доказывает полное покрытие вариаций.
 Оболочка: actionPayload и пустой entityChanges; для времени допустима одна совпадающая дельта TASK или TIME_TRACKING.
-Тесты: [reducers](../../test/queries.test.ts), [SP → MCP](../../scripts/browser.mjs).
-Исходящие команды и результаты live: [матрица](../features.ru.md), [справочник](../tools-reference.ru.md).
+Тесты: [reducers](../../../test/queries.test.ts), [SP → MCP](../../../scripts/browser.mjs).
+Исходящие команды и результаты live: [матрица](../features.md), [справочник](../tools-reference.md).
 Минимальная проверка каждой строки: проиграть на официальном клиенте и сравнить все затронутые
 срезы, повтор, конфликт двух клиентов и перезапуск. Для MOV проверять порядок и членство,
 DEL — каскады, CRT — ссылки, UPD — очистку полей, BATCH — атомарность.
@@ -62,14 +62,14 @@ DEL — каскады, CRT — ссылки, UPD — очистку полей,
 |actionType / код|entity|op|вход|кандидаты|replay|
 |---|---|---|---|---|---|` : `# Persistent actions · ${sha}
 
-[Русский](operation-catalog.ru.md) · [Documentation](../README.md)
+[Русский](../../ru/research/operation-catalog.md) · [Documentation](../README.md)
 
 Static index of explicit isPersistent:true declarations in *.actions.ts. Creator input is not the serialized payload.
 Names identify potential handlers (R = reducer, M = meta-reducer, E = effect), not proof of execution.
-“Partial” means [replay](../../src/state.ts) or an included domain module contains the actionType literal.
+“Partial” means [replay](../../../src/state.ts) or an included domain module contains the actionType literal.
 Other events block reads. A literal does not establish support for all variants.
 Envelope: actionPayload and empty entityChanges. For time tracking one matching TASK or TIME_TRACKING delta is allowed.
-Tests: [reducers](../../test/queries.test.ts), [SP → MCP](../../scripts/browser.mjs).
+Tests: [reducers](../../../test/queries.test.ts), [SP → MCP](../../../scripts/browser.mjs).
 Outgoing commands and live results: [matrix](../features.md), [reference](../tools-reference.md).
 Minimum check for each row: replay in the official client, compare all affected slices,
 test retry, conflict between two clients and restart. For MOV check order and membership;
