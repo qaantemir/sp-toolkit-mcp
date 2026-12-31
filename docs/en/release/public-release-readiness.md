@@ -1,6 +1,26 @@
-# supersync-mcp 1.0.0 · Public Release Readiness
+# SP Toolkit MCP 1.0.0 · Public Release Readiness
 
 [Русский](../../ru/release/public-release-readiness.md) · [Documentation](../README.md)
+
+**GO for manual GitHub release.** Use the single working repository `sp-toolkit-mcp`, branch `main`. [Owner instructions](process.md). Never push the private archive. No publication or remote changes. npm remains gated by `private: true`.
+
+Source commit: `0fdb9b0db1c009475174f43ce4f641e6a3983acf`. The next commit changes only the two reports.
+
+- Node.js 24.24.0 and 26.13.0: lint, types, 70 documentation pairs, API snapshots, 164-tool matrix, upstream 2/2, ordinary tests 514 passed and 19 conditional skips each. Installed package: 16/16 each, including OpenCode and Hermes. Local registry and npx passed.
+- 12 catalogs and 873 expected denials. Node.js 26: 533/533 with coverage, 12/12 upgrades from alpha.3 and RC, Web base + extended 2/2. The existing loopback lab used its previous name; the renamed Compose configuration passed `config`.
+- Identical tgz on both Node versions and from `git archive`. Verified CycloneDX 1.5, SHA-256, npm audit, actionlint and Gitleaks.
+- Hosted GitHub Actions and cloud checks were not run. The 24-hour Soak and 720 agent evaluations are historical evidence. Strict G8.1 automation remains FAIL, model BLOCKED, manual technical assessment PASS.
+
+Files in `dist/release-1.0.0/` (SHA-256):
+
+```text
+3898b178060283978ebbe536bf29873cbc463a0bc5ee12683826e1e54ac6d744  SHA256SUMS
+ece45ca101ebcaf395381247f661aba372fd2f4fdf3e720bb186e302e054607e  release-notes.md
+3fc9f99dcc5242031c630c6a553525ce85c53affdf7f5151a388c7b585352a1f  sbom.cdx.json
+838cba38c4821dc4f4e92b323d6f7a8a986e040f17eef75cd6be38547f5565f6  sp-toolkit-mcp-1.0.0.tgz
+```
+
+## Pre-rename audit archive · all sections below describe the previous build
 
 **GO — 96/100, PR1–PR8 PASS.** Ready for manual GitHub release from the verified separate
 copy. Nothing was published. This decision does not cover npm, other builds, development
