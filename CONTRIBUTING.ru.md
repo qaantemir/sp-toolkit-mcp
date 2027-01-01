@@ -80,7 +80,8 @@ python3 scripts/web-regression.py "$sp" base extended
   `node scripts/oracle.mjs "$sp" > test/oracle.js`,
   `node scripts/catalog.mjs "$sp" > docs/en/research/operation-catalog.md` и
   `node scripts/catalog.mjs "$sp" --ru > docs/ru/research/operation-catalog.md`.
-  Сравните десять файлов с `packages/{sync-core,shared-schema}/src`,
+  Сравните десять файлов с `packages/{sync-core,shared-schema}/src`
+  (единственная допустимая разница — [адаптация Node](scripts/node-encryption.patch)),
   проверьте версии и лицензии встроенных зависимостей, SBOM и уведомления.
   Не редактируйте сгенерированный код вручную. Обновляйте все привязки
   к ревизии одновременно и только после ревью.

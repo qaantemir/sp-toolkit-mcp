@@ -1,6 +1,84 @@
-# Architecture and decision records · 1.0.0
+# Architecture and decision records · 1.1.0
 
 [Русский](../ru/architecture.md) · [Documentation](README.md)
+
+## ADR 0001 · Recovery coordinator (Accepted for 1.1 RC)
+
+Keep acceptance in `client.ts`. A committed checkpoint is a previously validated
+cursor plus conflict boundaries, never authority. A bootstrap checkpoint represents
+unfinished work only. Neither sequence nor an empty delta proves continuity.
+
+|Stage|Gate to advance|
+|---|---|
+|Protocol and cost|Identify prefix evidence; measure equivalent KDFs before switching|
+|Replay|Bound key churn; retain crypto vectors, deadlines and public errors|
+|Store and delta|Authenticate, verify history, compare full state and subsequent transitions; bypass pending writes|
+|Bootstrap|Require proven page boundaries, cumulative budgets and interruption equivalence|
+|RC|Security, load, package, lab, Web and host evidence; cloud targets measured separately|
+
+## ADR 0002 · Local cache keys (Accepted for 1.1 RC)
+
+Experimental implementation: [checkpoint.ts](../../src/checkpoint.ts) stores one
+V8 serialization of state, seq, receipt time, local completion, clock, ordered
+`seen`, barrier/menu/data clocks, field frontiers, local time markers, repair proof
+and root/tip SHA-256 digests. Maps, sets and undefined survive. Bump the header for
+incompatible engine, schema or serialization changes. No key cache, environment,
+intent, timer or pending receipt is serialized.
+
+Format: `SPCK:1:engine1:schema4:`, random salt (16 bytes), random IV (12),
+AES-256-GCM ciphertext, tag (16). Header through IV is AAD. Fixed scrypt
+(N=32768, r=8, p=3, 32 bytes) takes the JSON pair [password, token] and a salt
+prefixed by the format and SHA-256 hex of JSON [ops URL, token, client ID or empty].
+That digest names the file. Token rotation misses; password change fails authentication.
+Reject files above 16 MiB before allocation and authenticate before deserialization.
+File disclosure reveals size, changes and binding correlation. This assumes trusted
+credentials, OS, directory ancestors and pinned server; no protection against a
+compromised process, malicious origin or database rollback preserving both anchors.
+
+On first pull without pending intent or explicit rebuild, compare the cold root
+including `snapshotVectorClock`, then read from seq−1 and compare the entire retained
+row including ciphertext. Replay the remaining rows from that response. On mismatch
+start at zero within the shared budget. Errors never serve stale data. A valid old
+file can add work but cannot bypass these reads. With pending intent, replay from
+zero to reconstruct original receipt evidence. The outbox alone controls retry.
+
+Use an existing dedicated absolute local POSIX directory (0700) in `SP_CHECKPOINT_DIR`.
+Unset disables it. Save on changed cursor at most once per 30 s per connection.
+Writers use exclusive mkdir and compare file hashes under lock before writing
+0600 ciphertext, fsync, same-directory rename and directory fsync. No wait or lock
+stealing. I/O failure skips caching. After a crash stop all users before removing
+orphan `.lock` directories and `.tmp` files or clearing the dedicated cache directory.
+Never delete `pending.sqlite`. `SP_SYNC_DIAGNOSTICS=true` emits aggregate stderr
+JSON (ready, elapsedMs, checkpoint, successful seq or PAGE_LIMIT reason); frozen
+stdio schemas stay unchanged.
+
+### Restricted bootstrap recovery
+
+Only a cold read-only pull with an empty slot can write `kind: bootstrap`.
+No accepted checkpoint is displaced. After five seconds, at most once per five
+seconds, consider a nonfinal page only after sequence, progress, snapshot and
+relationship checks. Skip invalid cuts. Leave at least two probe pages and
+one second of estimated headroom; a running KDF or save is not preemptible.
+The 500-row page may still outlive an external timeout. Reducing it would
+also reduce the maximum accessible history under the 200-page ceiling.
+
+After interruption start a new stdio process and call `sync_status`. A matching
+root, tip and nondecreasing known head permit continuation after the verified row.
+The first suffix row must be its successor. Preserve every frontier and `seen`
+as above. No pending or speculative write data exists on this path. Resume
+uses the cold replay branches (including REPAIR), never registers the private
+cursor, and still requires the final schema and relationship checks. A new
+snapshot changes the root and forces replay from zero. A writable process ignores
+progress. No background work, partial responses or new MCP error codes.
+
+Store remaining bytes/pages, an absolute 180 s expiry (including downtime)
+and at most three resumptions. Charge probes and record the attempt under
+the file version check before continuing. Budgets cover the saved prefix and
+continuation; work lost since the last save cannot be counted exactly. Expired
+or ineligible progress starts an ordinary full pull. Explicit rebuild ignores
+the cache. A trusted clock is required. This cannot extend the internal deadline
+or guarantee progress after repeated kills. Stderr reports `bootstrapSeq` only
+after persistence, separately from the accepted cursor.
 
 ```mermaid
 flowchart LR
@@ -141,8 +219,8 @@ replay.
 The cursor is bound to the connection instance. Lack of progress, duplicate IDs, incomplete
 pages, writer clock regressions, and unsupported concurrent branches block commit. Delivery
 order is not used in place of conflict resolution. On network errors, the next call re-reads
-from the last accepted position. After restart, reading starts from zero. There is no
-persistent snapshot cache or background retries. This simplifies data protection. When the
+from the last accepted position. By default restart starts from zero. See ADR 0001–0002
+for optional recovery. There are no background retries. When the
 prefix is skipped, a full encrypted snapshot of schema 1–4 (`SYNC_IMPORT`, `BACKUP_IMPORT`,
 `REPAIR`) with `snapshotVectorClock` covering the writer counter and without `gapDetected` is
 required. For [BACKUP_IMPORT](research/backup-import.md), a full re-read is necessary; the

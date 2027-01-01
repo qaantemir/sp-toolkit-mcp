@@ -14,7 +14,8 @@ or the compiled package.
 
 - `vendor/supersync-http-*.ts` comes from `packages/shared-schema/src`;
   the other TypeScript files in `vendor/` come from `packages/sync-core/src`.
-  These are unmodified copies under the upstream repository license.
+  Under the upstream repository license. Local changes: Node Argon2id fast path
+  (`encryption/argon2.ts`) and bounded cache size (`encryption/session-cache.ts`).
 - `scripts/reducers.mjs` builds `vendor/reducers.js` from the application,
   shared schema and dependencies, with headless platform and logging adapters.
   `dist/core.js` contains compiled upstream code. Upstream package metadata

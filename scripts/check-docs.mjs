@@ -3,7 +3,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 const pages = new Map();
-for (const name of ['README', 'AGENTS', 'CHANGELOG', 'CODE_OF_CONDUCT', 'CONTRIBUTING', 'SECURITY', 'SUPPORT', 'THIRD_PARTY_NOTICES']) {
+for (const name of ['README', 'AGENTS', 'CHANGELOG', 'CODE_OF_CONDUCT', 'CONTRIBUTING', 'GLOSSARY', 'SECURITY', 'SUPPORT', 'THIRD_PARTY_NOTICES']) {
   for (const suffix of ['.md', '.ru.md']) pages.set(name + suffix, readFileSync(name + suffix, 'utf8'));
 }
 for (const file of globSync('docs/**/*.md')) pages.set(file, readFileSync(file, 'utf8'));

@@ -1,0 +1,18 @@
+--- a/vendor/encryption/argon2.ts
++++ b/vendor/encryption/argon2.ts
+@@ -1,0 +2 @@
++import crypto from 'node:crypto';
+@@ -49,0 +51,8 @@
++  // Node 24 before 24.7 still needs the upstream WASM implementation.
++  typeof crypto.argon2 === 'function' ? new Promise((resolve, reject) => {
++    crypto.argon2('argon2id', {
++      message: password, nonce: salt, tagLength: KEY_LENGTH,
++      parallelism: _argon2Params.parallelism, passes: _argon2Params.iterations,
++      memory: _argon2Params.memorySize,
++    }, (error, bytes) => error ? reject(error) : resolve(new Uint8Array(bytes)));
++  }) :
+--- a/vendor/encryption/session-cache.ts
++++ b/vendor/encryption/session-cache.ts
+@@ -62 +62 @@
+-const SESSION_DECRYPT_CACHE_MAX_SIZE = 100;
++const SESSION_DECRYPT_CACHE_MAX_SIZE = 256;

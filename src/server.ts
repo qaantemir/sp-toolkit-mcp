@@ -136,7 +136,7 @@ export function createServer(config: NodeJS.ProcessEnv) {
         const input = params.arguments ?? {};
         const rebuild = params.name === 'sync_pull' && input.rebuild === true;
         const args = q.parse(input);
-        cursor = await pull(rebuild ? undefined : cursor);
+        cursor = await pull(rebuild ? undefined : cursor, rebuild);
         const data = q.execute(cursor, args);
         if (writable && params.name === 'sync_status') {
           const item = await pull.pending();

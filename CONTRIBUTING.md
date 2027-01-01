@@ -77,7 +77,8 @@ disable encryption, reset a remote database or delete unrelated records.
   `node scripts/oracle.mjs "$sp" > test/oracle.js`,
   `node scripts/catalog.mjs "$sp" > docs/en/research/operation-catalog.md` and
   `node scripts/catalog.mjs "$sp" --ru > docs/ru/research/operation-catalog.md`.
-  Compare the ten copied sources with `packages/{sync-core,shared-schema}/src`,
+  Compare the ten copied sources with `packages/{sync-core,shared-schema}/src`
+  (the only allowed diff is [the Node adaptation](scripts/node-encryption.patch)),
   confirm the bundled dependency versions and licenses, SBOM and notices.
   Never hand-edit generated code. Update all pins together only after review.
 

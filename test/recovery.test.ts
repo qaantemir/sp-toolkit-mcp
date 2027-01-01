@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { connect } from '../src/client';
 import { diagnose } from '../src/cli';
 import { flowResults } from './response-contract';
@@ -23,7 +25,8 @@ async function journal(cleanup: (fn: () => void) => void) {
   const password = randomUUID();
   const rows: SuperSyncServerOperation[] = [];
   const posts: string[] = [];
-  const fault = { offline: false, duplicate: false, loseReply: false, pruned: false, menuAfter:0, rejection:'', loseRead:false };
+  const fault = { offline: false, duplicate: false, loseReply: false, pruned: false, menuAfter:0, rejection:'', loseRead:false,
+    beforeAck: undefined as (() => void) | undefined };
   const server = createServer(async (req, res) => {
     if (req.headers.authorization !== `Bearer ${token}`) return res.writeHead(401).end();
     const url = new URL(req.url!, 'http://localhost');
@@ -42,6 +45,7 @@ async function journal(cleanup: (fn: () => void) => void) {
         }));
       const serverSeq = rows.length + 1;
       rows.push({ op, receivedAt: Date.now(), serverSeq });
+      fault.beforeAck?.();
       if (fault.menuAfter===posts.length) {
         rows.push({serverSeq:serverSeq+1,receivedAt:Date.now(),op:{
           id:randomUUID(),clientId:'menu',timestamp:Date.now(),schemaVersion:4,
@@ -111,6 +115,197 @@ async function journal(cleanup: (fn: () => void) => void) {
   return { env, box, posts, rows, fault, snapshot };
 }
 
+test('loss of cache storage after POST does not undo a verified receipt', async ({ onTestFinished }) => {
+  const { env, fault, posts, box } = await journal(onTestFinished);
+  const dir = mkdtempSync(join(env.SP_STATE_DIR, 'cache-'));
+  const writer = connect({ ...env, SP_CHECKPOINT_DIR: dir });
+  const base = await writer();
+  const now = performance.now.bind(performance);
+  let elapsed = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now() + elapsed);
+  onTestFinished(() => { clock.mockRestore(); });
+  fault.beforeAck = () => {
+    rmSync(dir, { recursive: true });
+    elapsed = 31_000;
+  };
+  const result = await execute(writer, base, 'update_task', {
+    expectedSeq: 1, id: 'b', title: 'Confirmed',
+  }, false);
+  expect(result.next.state.task.entities.b.title).toBe('Confirmed');
+  expect(writer.checkpointStatus()).toBe('save_failed');
+  expect(await box.load()).toBeUndefined();
+  expect(posts).toHaveLength(1);
+});
+
+test('stdio death between server append and ACK reconciles once despite a cached base', async ({ onTestFinished }) => {
+  const { env, fault, rows, posts, box } = await journal(onTestFinished);
+  const config = { ...env, SP_CHECKPOINT_DIR: env.SP_STATE_DIR, NODE_TLS_REJECT_UNAUTHORIZED: '1' };
+  const transport = new StdioClientTransport({
+    command: process.execPath, args: ['dist/server.js'], env: config, stderr: 'ignore',
+  });
+  const client = new Client({ name: 'recovery-test', version: '1' });
+  await client.connect(transport);
+  try {
+    fault.beforeAck = () => { process.kill(transport.pid!, 'SIGKILL'); };
+    await expect(client.callTool({ name: 'update_task', arguments: {
+      expectedSeq: 1, id: 'b', title: 'Interrupted',
+    } })).rejects.toThrow();
+  } finally {
+    fault.beforeAck = undefined;
+    await client.close();
+  }
+  expect(posts).toHaveLength(1);
+  const restart = connect(config);
+  expect((await restart.pending())?.id === rows[1].op.id).toBe(true);
+  const current = await restart();
+  expect(restart.checkpointStatus()).toBe('bypassed');
+  expect(current.state.task.entities.b.title).toBe('Interrupted');
+  await runFlow(restart, current, 'sync_push', { operationId: rows[1].op.id }, true);
+  expect(posts).toHaveLength(1);
+  expect(await box.load()).toBeUndefined();
+  const verified = connect(config);
+  expect(await verified()).toEqual(current);
+  expect(verified.checkpointStatus()).toBe('restored');
+}, 15000);
+
+test('only validated page boundaries resume and never become accepted on failure', async ({ onTestFinished }) => {
+  const { env, rows, posts, snapshot } = await journal(onTestFinished);
+  const config = { SP_SYNC_URL: env.SP_SYNC_URL, SP_SYNC_TOKEN: env.SP_SYNC_TOKEN,
+    SP_ENCRYPTION_PASSWORD: env.SP_ENCRYPTION_PASSWORD, SP_CHECKPOINT_DIR: env.SP_STATE_DIR };
+  for (let seq = 2; seq <= 4; seq++) {
+    rows.push({ serverSeq: seq, receivedAt: Date.now(), op: {
+      ...rows[0].op, id: randomUUID(), entityType: 'TASK', entityId: 't', opType: 'UPD',
+      vectorClock: { lab: seq }, actionType: '[Task] Update Task Ui',
+      payload: await encrypt(JSON.stringify({ actionPayload: {
+        task: { id: 't', changes: { _hideSubTasksMode: 1 + seq % 2 } },
+      }, entityChanges: [] }), env.SP_ENCRYPTION_PASSWORD),
+    } });
+  }
+  const realNow = performance.now.bind(performance);
+  let elapsed = 0;
+  const time = vi.spyOn(performance, 'now').mockImplementation(() => realNow() + elapsed);
+  const fetch = globalThis.fetch;
+  const network = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async (input, init) => {
+    const page = await fetch(String(input).replace('limit=500','limit=2'), init);
+    elapsed = 6000;
+    return page;
+  }).mockRejectedValueOnce(Error());
+  try {
+    await expect(connect(config)()).rejects.toThrow('NETWORK');
+  } finally { time.mockRestore(); network.mockRestore(); }
+  const path = join(env.SP_STATE_DIR, readdirSync(env.SP_STATE_DIR).find(name => name.endsWith('.cache'))!);
+  const interrupted = readFileSync(path);
+  const restart = connect(config);
+  const expected = await connect(env)();
+  expect(await restart()).toEqual(expected);
+  expect(restart.checkpointStatus()).toBe('resuming');
+  const committed = connect(config);
+  expect(await committed()).toEqual(expected);
+  expect(committed.checkpointStatus()).toBe('restored');
+  const full = readFileSync(path);
+  writeFileSync(path, interrupted);
+  const last = rows[3].op.id;
+  rows[3].op.id = rows[0].op.id;
+  await expect(connect(config)()).rejects.toThrow('ORDER');
+  rows[3].op.id = last;
+  rows[2].serverSeq = 9;
+  await expect(connect(config)()).rejects.toThrow('ORDER');
+  rows[2].serverSeq = 3;
+  writeFileSync(path, interrupted);
+  const writable = connect({ ...env, SP_CHECKPOINT_DIR: env.SP_STATE_DIR });
+  expect(await writable()).toEqual(expected);
+  expect(writable.checkpointStatus()).not.toBe('resuming');
+  writeFileSync(path, interrupted);
+  const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 181_000);
+  try {
+    const expired = connect(config);
+    expect(await expired()).toEqual(expected);
+    expect(expired.checkpointStatus()).toBe('rejected');
+  } finally { later.mockRestore(); }
+  await snapshot(expected.state);
+  for (const candidate of [interrupted, full]) {
+    writeFileSync(path, candidate);
+    const repaired = connect(config);
+    expect(await repaired()).toEqual(await connect(env)());
+    expect(repaired.checkpointStatus()).toBe('rejected');
+  }
+  rows.splice(1);
+  rows[0].op.id = randomUUID();
+  writeFileSync(path, full);
+  const reset = connect(config);
+  expect(await reset()).toEqual(await connect(env)());
+  expect(reset.checkpointStatus()).toBe('rejected');
+  expect(posts).toHaveLength(0);
+}, 15000);
+
+test.for(['title','notes'])('restored field frontiers preserve concurrent %s semantics', { timeout: 15000 }, async (key, { onTestFinished }) => {
+  const { env, rows } = await journal(onTestFinished);
+  const config = { ...env, SP_CHECKPOINT_DIR: env.SP_STATE_DIR };
+  const first = connect(env);
+  const edit = await execute(first, await first(), 'update_task', {
+    id: 'b', title: 'First', expectedSeq: 1,
+  }, false);
+  const warm = connect(config);
+  const cached = await warm();
+  const peer = connect({ ...env, SP_CLIENT_ID: randomUUID() });
+  await execute(peer, await peer(), 'update_task', {
+    id: 'b', [key]: 'Peer', expectedSeq: edit.next.seq,
+  }, false);
+  // The peer saw the root but not the first author's text edit.
+  delete rows[2].op.vectorClock[env.SP_CLIENT_ID];
+  const restart = connect(config);
+  const paths = [() => warm(cached), () => restart(), () => connect(env)()];
+  for (const read of paths) {
+    if (key === 'title') await expect(read()).rejects.toThrow('CLOCK');
+    else expect((await read()).state.task.entities.b).toMatchObject({ title: 'First', notes: 'Peer' });
+  }
+  expect(restart.checkpointStatus()).toBe('restored');
+});
+
+test('checkpoint verifies the remote root and tip before accepting a delta', async ({ onTestFinished }) => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  onTestFinished(() => { vi.useRealTimers(); });
+  const { env, fault, rows, snapshot, posts } = await journal(onTestFinished);
+  const config = { ...env, SP_CHECKPOINT_DIR: env.SP_STATE_DIR };
+  const writer = connect(config);
+  const base = await writer();
+  const file = join(env.SP_STATE_DIR, readdirSync(env.SP_STATE_DIR).find(name => name.endsWith('.cache'))!);
+  const old = readFileSync(file);
+  const truncated = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({
+    ops: [rows[0]], latestSeq: 2, hasMore: false, snapshotVectorClock: rows[0].op.vectorClock,
+  }));
+  try {
+    await expect(connect(config)()).rejects.toThrow('GAP');
+  } finally { truncated.mockRestore(); }
+  const rebuild = connect(config);
+  expect(await rebuild(undefined, true)).toEqual(base);
+  expect(rebuild.checkpointStatus()).toBe('bypassed');
+  expect(readFileSync(file).equals(old)).toBe(false);
+  const edit = await execute(writer, base, 'update_task', { id: 'b', title: 'Private edit', expectedSeq: 1 }, false);
+  const restart = connect(config);
+  expect(await restart()).toEqual(edit.next);
+  expect(restart.checkpointStatus()).toBe('restored');
+  const latest = readFileSync(file);
+  for (const secret of [env.SP_SYNC_TOKEN, env.SP_ENCRYPTION_PASSWORD, rows[0].op.id, 'Private edit'])
+    expect(latest.includes(secret)).toBe(false);
+  expect(await connect(config)()).toEqual(await connect(env)());
+  fault.offline = true;
+  await expect(connect(config)()).rejects.toThrow('HTTP');
+  fault.offline = false;
+  await expect(connect({ ...config, SP_ENCRYPTION_PASSWORD: randomUUID() })()).rejects.toThrow('DECRYPT');
+  for (const bytes of [old, latest.subarray(0, 40), Buffer.concat([latest, Buffer.of(1)])]) {
+    writeFileSync(file, bytes);
+    expect(await connect(config)()).toEqual(edit.next);
+  }
+  rows[1].op.id = randomUUID();
+  const replaced = connect(config);
+  expect(await replaced()).toEqual(await connect(env)());
+  expect(replaced.checkpointStatus()).toBe('rejected');
+  await snapshot(edit.next.state);
+  expect(await connect(config)()).toEqual(await connect(env)());
+  expect(posts).toHaveLength(1);
+}, 20000);
+
 test('a restored timer cannot post a second time delta on warm or cold replay', async ({ onTestFinished }) => {
   const { env, box, posts } = await journal(onTestFinished);
   const writer = connect(env);
@@ -127,6 +322,13 @@ test('a restored timer cannot post a second time delta on warm or cold replay', 
   const cursor = await cold();
   const args = { sessionId: timer.sessionId, expectedSeq: 2 };
   await expect(runFlow(cold, cursor, 'stop_timer', args, true)).rejects.toThrow('OUTBOX');
+  const cachedEnv = { ...env, SP_CHECKPOINT_DIR: env.SP_STATE_DIR };
+  await connect(cachedEnv)();
+  const restored = connect(cachedEnv);
+  const detached = await restored();
+  expect(restored.checkpointStatus()).toBe('restored');
+  expect(restored.timerMatches(detached, timer)).toBe(false);
+  await expect(runFlow(restored, detached, 'stop_timer', args, true)).rejects.toThrow('OUTBOX');
   expect(await diagnose(['doctor'], env)).toMatchObject({ status: 3, output: { timer: 'detached' } });
   const limited = connect({ ...env, SP_ALLOW_DESTRUCTIVE_OPERATIONS: 'false' });
   const edit = await execute(limited, await limited(), 'update_task', { id: 'b', title: 'Unrelated', expectedSeq: 2 }, false);
@@ -174,7 +376,9 @@ test('doctor reads the queue and timer without sending or exposing local data', 
 
 test('REPAIR cold restart shares the incremental replay deadline', async ({ onTestFinished }) => {
   const { env, posts, snapshot } = await journal(onTestFinished);
-  const pull = connect(env);
+  const pull = connect({ ...env, SP_SYNC_DIAGNOSTICS: 'true' });
+  const diagnostics = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onTestFinished(() => { diagnostics.mockRestore(); });
   const base = await pull();
   await snapshot(base.state);
   const realFetch = globalThis.fetch;
@@ -187,6 +391,9 @@ test('REPAIR cold restart shares the incremental replay deadline', async ({ onTe
   });
   try {
     await expect(pull(base)).rejects.toThrow('PAGE_LIMIT');
+    expect(JSON.parse(diagnostics.mock.calls.at(-1)![0])).toEqual({
+      ready: false, elapsedMs: 200_000, checkpoint: 'disabled', limit: 'deadline',
+    });
     expect(requests).toHaveBeenCalledTimes(2);
     expect(posts).toHaveLength(0);
   } finally {
@@ -357,8 +564,9 @@ test('a late menu can miss title and visibility but must observe project creatio
   await expect(connect(readEnv)()).rejects.toThrow('CLOCK');
 });
 
-test('a concurrent text edit and menu update both survive receipt proof after restart',async({onTestFinished})=>{
+test.for([false,true])('a concurrent text edit and menu update both survive receipt proof after restart (cache %s)',async(enabled,{onTestFinished})=>{
   const {env,posts,box,fault}=await journal(onTestFinished);
+  if (enabled) Object.assign(env, { SP_CHECKPOINT_DIR: env.SP_STATE_DIR });
   const writer=connect(env);
   const base=await writer();
   const input={id:'t',notes:'local',expectedSeq:1};

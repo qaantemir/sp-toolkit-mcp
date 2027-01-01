@@ -59,7 +59,7 @@ let sessionEncryptKeyCache: SessionCacheEntry | null = null;
 // Decrypt cache: "passwordHash:saltBase64" -> derived key (LRU-ish)
 const sessionDecryptKeyCache = new Map<string, DerivedKey>();
 
-const SESSION_DECRYPT_CACHE_MAX_SIZE = 100;
+const SESSION_DECRYPT_CACHE_MAX_SIZE = 256;
 
 // ============================================================================
 // KEY STORE
