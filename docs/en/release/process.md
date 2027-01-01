@@ -178,11 +178,9 @@ These network steps require a published release.
 ## 6. npm requires a separate future decision
 
 The name is not reserved. First check `npm whoami`, `npm view sp-toolkit-mcp` and your right to
-the name. The current `private: true` prevents publication. Only after separate approval,
-check access, 2FA or Trusted Publishing, remove `private`, supply actual
-repository/bugs/homepage values, update the lockfile, obtain review and **rebuild and
-reverify** the specific archive and SBOM. Do not replace the GitHub archive under its old
-hash. For an approved npm archive:
+the name. The package is publishable. Verify 2FA or Trusted Publishing and compare the
+archive and SBOM with `SHA256SUMS` and the release report. Use the same reviewed archive
+for npm and GitHub. A dry run neither reserves the name nor proves publishing rights.
 
 ```bash
 npm publish --dry-run --ignore-scripts --access public '<approved-npm-archive.tgz>'

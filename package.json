@@ -6,7 +6,23 @@
   "bin": {
     "sp-toolkit-mcp": "dist/server.js"
   },
-  "private": true,
+  "author": "qaantemir",
+  "homepage": "https://github.com/qaantemir/sp-toolkit-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qaantemir/sp-toolkit-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/qaantemir/sp-toolkit-mcp/issues"
+  },
+  "keywords": [
+    "mcp",
+    "super-productivity",
+    "supersync",
+    "productivity",
+    "task-management",
+    "opencode"
+  ],
   "type": "module",
   "engines": {
     "node": ">=24"

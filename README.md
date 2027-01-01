@@ -15,9 +15,8 @@ with or supported by the Super Productivity team.
 
 ## Install in OpenCode V2
 
-**The project has not yet published `sp-toolkit-mcp@1.0.0` to npm.**
-Use the configuration below after the official npm release. For now, see
-[Build from source](#quick-start).
+Use this configuration once the official [npm package](https://www.npmjs.com/package/sp-toolkit-mcp)
+is available at version `1.0.0`. Until then, [build from source](#quick-start).
 
 **1. Configure OpenCode.** Create `opencode.json` in your project or add
 only `sp` to the existing `mcp.servers` object. With [Node.js and npm](#requirements)
