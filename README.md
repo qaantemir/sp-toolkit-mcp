@@ -1,5 +1,9 @@
 # SP Toolkit MCP (Super Productivity Toolkit MCP)
 
+[![npm version](https://img.shields.io/npm/v/sp-toolkit-mcp)](https://www.npmjs.com/package/sp-toolkit-mcp)
+[![Node.js](https://img.shields.io/node/v/sp-toolkit-mcp)](#requirements)
+[![Tools: 164](https://img.shields.io/badge/Tools-164-blue)](docs/en/tools-reference.md)
+
 [Русский](README.ru.md) · [Documentation](docs/en/README.md) · [Client setup](docs/en/clients.md) · [Tool reference](docs/en/tools-reference.md) · [Security](SECURITY.md)
 
 `sp-toolkit-mcp` is an independent, local MCP server for people who use
@@ -15,8 +19,8 @@ with or supported by the Super Productivity team.
 
 ## Install in OpenCode V2
 
-Use this configuration once the official [npm package](https://www.npmjs.com/package/sp-toolkit-mcp)
-is available at version `1.0.0`. Until then, [build from source](#quick-start).
+This configuration runs the [published npm package](https://www.npmjs.com/package/sp-toolkit-mcp)
+at version `1.0.0`. No manual download or build is required.
 
 **1. Configure OpenCode.** Create `opencode.json` in your project or add
 only `sp` to the existing `mcp.servers` object. With [Node.js and npm](#requirements)

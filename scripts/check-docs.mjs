@@ -8,6 +8,12 @@ for (const name of ['README', 'AGENTS', 'CHANGELOG', 'CODE_OF_CONDUCT', 'CONTRIB
 }
 for (const file of globSync('docs/**/*.md')) pages.set(file, readFileSync(file, 'utf8'));
 
+const count = JSON.parse(readFileSync('docs/release/tools.json', 'utf8')).length;
+for (const file of ['README.md', 'README.ru.md']) {
+  assert(pages.get(file).includes(`[![Tools: ${count}](https://img.shields.io/badge/Tools-${count}-blue)]`),
+    `Update the Tools badge in ${file} to ${count}`);
+}
+
 const headings = new Map();
 for (const [file, text] of pages) {
   const slugs = [...text.matchAll(/^#+ (.+)$/gm)].map(([, title]) =>

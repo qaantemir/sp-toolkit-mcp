@@ -1,6 +1,11 @@
 name: Prepare release files
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version to publish after owner approval (leave empty for build only)
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -9,6 +14,8 @@ jobs:
     environment: release-review
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.bundle.outputs.digest }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -22,13 +29,25 @@ jobs:
       - run: sha256sum -c docs/release/api-1.0.sha256
       - run: npm run test:pack
       - name: Build and verify local release files
+        id: bundle
         shell: bash
+        env:
+          REQUESTED: ${{ inputs.version }}
         run: |
+          version=$(node -p "require('./package.json').version")
+          if [[ -n "$REQUESTED" ]]; then
+            [[ "$REQUESTED" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$REQUESTED" == "$version" ]]
+          fi
           dir=$(node scripts/release-dry-run.mjs | awk 'NR == 1 {print $1}')
           test -d "$dir"
-          cmp sp-toolkit-mcp-1.0.0.tgz "$dir/sp-toolkit-mcp-1.0.0.tgz"
+          file="sp-toolkit-mcp-$version.tgz"
+          cmp "$file" "$dir/$file"
           cd "$dir"
           sha256sum -c SHA256SUMS
+          if [[ -n "$REQUESTED" ]]; then
+            npm publish --dry-run --ignore-scripts --access public "./$file"
+          fi
+          echo "digest=$(sha256sum SHA256SUMS release-notes.md | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "bundle=$dir" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -36,3 +55,52 @@ jobs:
           path: ${{ env.bundle }}
           if-no-files-found: error
           retention-days: 7
+  lab:
+    needs: verify
+    if: inputs.version != ''
+    uses: ./.github/workflows/lab.yml
+    with:
+      web: true
+  publish:
+    needs: [verify, lab]
+    if: github.ref == 'refs/heads/main' && inputs.version != '' && github.repository == 'qaantemir/sp-toolkit-mcp'
+    environment: npm-publish
+    concurrency: publish-stable
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Verify the approved bundle and current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh run download "$GITHUB_RUN_ID" -n "release-review-$GITHUB_SHA"
+          test "$(sha256sum SHA256SUMS release-notes.md | sha256sum | cut -d' ' -f1)" = "$DIGEST"
+          sha256sum -c SHA256SUMS
+          test "$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq 'length')" = 0
+      - name: Publish the verified archive via npm Trusted Publishing
+        run: npm publish --ignore-scripts --access public --provenance "./sp-toolkit-mcp-$VERSION.tgz"
+      - name: Verify the public npm archive and CLI
+        run: |
+          file="sp-toolkit-mcp-$VERSION.tgz"
+          curl --retry 10 --retry-all-errors --retry-delay 15 -fsSL "https://registry.npmjs.org/sp-toolkit-mcp/-/$file" -o public.tgz
+          cmp "$file" public.tgz
+          test "$(npx --yes --ignore-scripts "sp-toolkit-mcp@$VERSION" --version)" = "$VERSION"
+      - name: Create the matching GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "SP Toolkit MCP $VERSION" \
+            --notes-file release-notes.md "sp-toolkit-mcp-$VERSION.tgz" SHA256SUMS sbom.cdx.json

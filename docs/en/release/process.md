@@ -2,6 +2,31 @@
 
 [Русский](../../ru/release/process.md) · [Documentation](../README.md)
 
+## Subsequent stable releases
+
+`1.0.0` is already public. The manual first-release procedure below is historical.
+Submit a PR with the new version, lockfile, both READMEs and
+`docs/{en,ru}/release/notes-<version>.md`. Update both indexes. `main` requires
+resolved conversations and green `contract (24)`, `contract (26)` and `secrets`
+checks. Force pushes and deletion are blocked, as are changes to existing `v*` tags.
+
+One-time npm owner setup (confirm with 2FA):
+
+```sh
+npm trust github sp-toolkit-mcp --repository qaantemir/sp-toolkit-mcp --file release.yml --environment npm-publish --allow-publish
+```
+
+In Actions → Prepare release files, choose `main`. Leave `version` blank to
+build only. To release, enter the new stable version without `v`. The workflow
+builds the bilingual notes and bundle, runs a dry run and all 23 Web profiles.
+Review the commit, files and checksums before approving `npm-publish`.
+The workflow publishes via OIDC, compares the public npm archive, checks the
+CLI and creates the matching GitHub release. If npm succeeds but a later step
+fails, verify the registry and finish GitHub manually with the same bundle.
+Never republish a version or move a tag.
+
+## First release archive
+
 These steps are for the owner after a separate decision to publish. You need Git, GitHub CLI
 authenticated with github.com, Node.js 26, npm 11.20.0, Gitleaks 8.28.0 and `sha256sum`. Run
 the blocks in one Bash session. Replace **placeholders** in angle brackets. Start only in the
@@ -189,4 +214,4 @@ npm publish --ignore-scripts --access public '<approved-npm-archive.tgz>'
 npx --yes --ignore-scripts --package=sp-toolkit-mcp@1.0.0 -- sp-toolkit-mcp --version
 ```
 
-Active workflows do not publish packages and do not create releases.
+The original 1.0.0 workflows were build-only.
