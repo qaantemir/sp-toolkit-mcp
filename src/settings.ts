@@ -27,9 +27,23 @@ const misc = z.strictObject({
   isMinimizeToTray: flag,
   isDisableAnimations: flag,
 }).partial();
+// SyncConfig as persisted by SP, excluding provider forms and their credentials.
+const sync = z.strictObject({
+  isEnabled: flag,
+  isEncryptionEnabled: flag,
+  isCompressionEnabled: flag,
+  isUseSplitSyncFiles: flag,
+  syncProvider: z.enum(['Dropbox','OneDrive','WebDAV','LocalFile','SuperSync','Nextcloud']).nullable(),
+  syncInterval: z.number(),
+  isManualSyncOnly: flag,
+  captureKey: z.strictObject({
+    v: z.number(), privateKeyPkcs8: z.string(), publicKeySpki: z.string(),
+  }).nullable(),
+}).partial().refine(value => Object.keys(value).length > 0);
 const action = z.discriminatedUnion('sectionKey', [
   z.strictObject({sectionKey:z.literal('tasks'),sectionCfg:tasks,isSkipSnack:flag.optional()}),
   z.strictObject({sectionKey:z.literal('misc'),sectionCfg:misc,isSkipSnack:flag.optional()}),
+  z.strictObject({sectionKey:z.literal('sync'),sectionCfg:sync,isSkipSnack:flag.optional()}),
 ]);
 const envelope = z.strictObject({actionPayload:action,entityChanges:z.tuple([])});
 
@@ -64,7 +78,11 @@ export function reduceSettings(config:State['globalConfig'], input:unknown) {
   requireValid(config?.misc,'MISSING_SLICE');
   const section=config[parsed.data.sectionKey];
   requireValid(section===undefined || (section && typeof section==='object' && !Array.isArray(section)), 'SNAPSHOT');
-  const result=reduce({globalConfig:config},{type:configAction,...parsed.data});
+  // MCP never emits sync settings. Remote replay must preserve this device's local-only keys.
+  const remoteSync = parsed.data.sectionKey === 'sync';
+  if (remoteSync) requireValid(section !== undefined, 'MISSING_SLICE');
+  const result=reduce({globalConfig:config},{type:configAction,...parsed.data,
+    ...(remoteSync && {meta:{isRemote:true,isApplyingFromOtherClient:true}})});
   requireValid(result.globalConfig!==config,'REDUCER');
   return result.globalConfig as NonNullable<State['globalConfig']>;
 }

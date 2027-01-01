@@ -14,6 +14,34 @@ to start, 2 = invalid command or configuration, 3 = diagnostic failure or confli
 |`queue status`|Local queue head and timer (active/idle), disabled in read-only mode. Use `doctor` to [compare against the journal](upgrade.md).|
 |`sync status`, `doctor`, `diagnostics export`|The same short report: journal read, E2EE, replay and queue reconciliation|
 
+## Local DELTA probe (source checkout only)
+
+With dependencies installed, build from the repository root. The second command
+reads the journal using the existing `SP_SYNC_TOKEN` and `SP_ENCRYPTION_PASSWORD`.
+Use your own trusted HTTPS base URL instead if self-hosting.
+
+```bash
+node scripts/build-delta.mjs
+NODE_TLS_REJECT_UNAUTHORIZED=1 SP_SYNC_URL=https://sync.super-productivity.com node dist/delta-probe.mjs
+```
+
+The probe forces read-only mode and does not open the queue. It is not part of
+the npm package. `OK` means replay completed. On `DELTA` (exit 3), `migration`
+means an older operation failed conversion, `apply` means a replay check failed.
+`site` is a source location in this checkout, not a journal position.
+`constraint` identifies a guard without a detailed schema error. Unknown names
+and dynamic path elements are masked. For global settings, `section` is a
+known section name, `UNKNOWN` or `MISSING`, never a setting value.
+Share only the JSON, never the journal,
+credentials or terminal logs. Do not skip the failed operation.
+
+`1.0.0` rejects `section: "sync"` at `sectionKey`. This checkout replays
+recognized sync patches through the pinned reducer, preserving device-local
+settings. Unknown fields and provider forms still block replay. A successful
+probe checks the local build, not the version installed by `npx`.
+
+## Queue and error handling
+
 `sp-toolkit-mcp diagnostics export > report.json` does not send operations. In write mode
 opening the queue can create a local database. A slot check does not replace a full SQLite
 integrity check. `observed` means the journal contains the ID, not that the business outcome
