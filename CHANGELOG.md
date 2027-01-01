@@ -1,3 +1,8 @@
+# 1.0.1
+
+Replay supported remote sync settings without overwriting device-local preferences.
+See [release notes](docs/en/release/notes-1.0.1.md).
+
 # 1.0.0
 
 [Русский](CHANGELOG.ru.md) · [Documentation](docs/en/README.md)

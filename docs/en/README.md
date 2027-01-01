@@ -40,10 +40,11 @@ Before enabling writes, review the [seven cascades](../../README.md#before-enabl
 | [Reliability, soak and recovery tests](reliability.md) | [Надёжность, длительные тесты и восстановление](../ru/reliability.md) |
 | [Roadmap and open questions](roadmap.md) | [План развития и открытые вопросы](../ru/roadmap.md) |
 
-## Release 1.0.0
+## Releases
 
 | English | Русский |
 |---|---|
+| [Release 1.0.1](release/notes-1.0.1.md) | [Выпуск 1.0.1](../ru/release/notes-1.0.1.md) |
 | [Release notes and installation](release/notes-1.0.0.md) | [Описание релиза и установка](../ru/release/notes-1.0.0.md) |
 | [Changelog](../../CHANGELOG.md) | [История изменений](../../CHANGELOG.ru.md) |
 | [Third-party code and licenses](../../THIRD_PARTY_NOTICES.md) | [Сторонний код и лицензии](../../THIRD_PARTY_NOTICES.ru.md) |

@@ -156,6 +156,25 @@ test('synthetic HTTP contract, atomic replay and fail-closed boundaries', async 
     const row = rows[1];
     const original = structuredClone(row.op);
     const snapshotOp = structuredClone(rows[0].op);
+    rows[0].op.payload = await encrypt(JSON.stringify({
+      ...state, globalConfig: {misc:{}, sync:{syncProvider:null, isEnabled:false}},
+    }), password);
+    Object.assign(row.op, {
+      actionType:'[Global Config] Update Global Config Section', entityType:'GLOBAL_CONFIG', entityId:'sync',
+      payload:await encrypt(JSON.stringify({
+        actionPayload:{sectionKey:'sync',sectionCfg:{isEnabled:true,syncProvider:'SuperSync',isCompressionEnabled:true}},
+        entityChanges:[],
+      }), password),
+    });
+    latestSeq = 1;
+    const beforeSync = await pull();
+    latestSeq = 2;
+    const afterSync = await pull(beforeSync);
+    expect(afterSync.seq).toBe(2);
+    expect(afterSync.state.globalConfig?.sync).toMatchObject({syncProvider:null,isEnabled:false,isCompressionEnabled:true});
+    expect(afterSync.state.task).toEqual(state.task);
+    expect(await pull()).toEqual(afterSync);
+    row.op = structuredClone(original);
     rows[0].op.payload = await encrypt(
       JSON.stringify({
         ...state,

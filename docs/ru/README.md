@@ -40,10 +40,11 @@
 | [Reliability, soak and recovery tests](../en/reliability.md) | [Надёжность, длительные тесты и восстановление](reliability.md) |
 | [Roadmap and open questions](../en/roadmap.md) | [План развития и открытые вопросы](roadmap.md) |
 
-## Выпуск 1.0.0
+## Выпуски
 
 | English | Русский |
 |---|---|
+| [Release 1.0.1](../en/release/notes-1.0.1.md) | [Выпуск 1.0.1](release/notes-1.0.1.md) |
 | [Release notes and installation](../en/release/notes-1.0.0.md) | [Описание релиза и установка](release/notes-1.0.0.md) |
 | [Changelog](../../CHANGELOG.md) | [История изменений](../../CHANGELOG.ru.md) |
 | [Third-party code and licenses](../../THIRD_PARTY_NOTICES.md) | [Сторонний код и лицензии](../../THIRD_PARTY_NOTICES.ru.md) |

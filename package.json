@@ -1,6 +1,6 @@
 {
   "name": "sp-toolkit-mcp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Independent stdio MCP server for Super Productivity via encrypted SuperSync",
   "license": "MIT",
   "bin": {
