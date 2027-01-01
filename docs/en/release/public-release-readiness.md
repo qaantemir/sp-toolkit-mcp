@@ -2,24 +2,24 @@
 
 [Русский](../../ru/release/public-release-readiness.md) · [Documentation](../README.md)
 
-**GO for manual GitHub release.** Use the single working repository `sp-toolkit-mcp`, branch `main`. [Owner instructions](process.md). Never push the private archive. Pre-push assessment. npm remains gated by `private: true`.
+**GO for manual GitHub release.** Use the single working repository `sp-toolkit-mcp`, branch `main`. [Owner instructions](process.md). Never push the private archive. Publishing to npm requires separate approval.
 
-Source commit: `58051b2d26d18ba0059410ddfc135dedbd0431db`. The next commit changes only the two reports.
+Source commit: `b41fc01929cf989ed26f43a9e0c7f9e9b2039d0e`. The next commit changes only the two reports.
 
-After the README update we repeated documentation checks, build and installation on Node.js 26, npm audit, actionlint and Gitleaks. Only the two READMEs changed in the tgz. Extended results below refer to build `0fdb9b0` with identical executables.
+npm candidate: Node.js 26 passed lint, types, docs, build, installation, local registry, npx, `npm publish --dry-run`, npm audit, SBOM validation and Gitleaks. Only package.json and both READMEs differ in the tgz from draft `1d5a1f5`. Extended local results below refer to `0fdb9b0` with identical executables.
 
 - Node.js 24.24.0 and 26.13.0: lint, types, 70 documentation pairs, API snapshots, 164-tool matrix, upstream 2/2, ordinary tests 514 passed and 19 conditional skips each. Installed package: 16/16 each, including OpenCode and Hermes. Local registry and npx passed.
 - 12 catalogs and 873 expected denials. Node.js 26: 533/533 with coverage, 12/12 upgrades from alpha.3 and RC, Web base + extended 2/2. The existing loopback lab used its previous name; the renamed Compose configuration passed `config`.
 - Identical tgz on both Node versions and from `git archive`. Verified CycloneDX 1.5, SHA-256, npm audit, actionlint and Gitleaks.
-- Hosted GitHub Actions and cloud checks were not run. The 24-hour Soak and 720 agent evaluations are historical evidence. Strict G8.1 automation remains FAIL, model BLOCKED, manual technical assessment PASS.
+- GitHub Actions on `1d5a1f5` passed check, build, compatibility and lab with 23 Web profiles. Cloud checks were not run. The 24-hour Soak and 720 agent evaluations are historical evidence. Strict G8.1 automation remains FAIL, model BLOCKED, manual technical assessment PASS.
 
 Files in `dist/release-1.0.0/` (SHA-256):
 
 ```text
-340b17c22a03271413aa393d41143b88b4707096c7bc3576ff9ee405d488d916  SHA256SUMS
+f055df149e836cfa0a130c84d820c65a299ef153ce73f8d8db5cead3b56b950f  SHA256SUMS
 ece45ca101ebcaf395381247f661aba372fd2f4fdf3e720bb186e302e054607e  release-notes.md
-75e174155cfead8cd98a8a7405aa15ef7d7d49906b63e27c448faf468e0b468c  sbom.cdx.json
-eee7d2ce4c70b0d8aa42c2a26a2b70ee61aec28a84c201a08d91a915c39968f9  sp-toolkit-mcp-1.0.0.tgz
+6ffa0a3662159dc6f777e0106e7746b06b8033c8ca3f756942c65df2d0013bac  sbom.cdx.json
+9f59e4744cda6f180856b6cf765577ae24560cfc1fbda4abbe79ede935fa5f0d  sp-toolkit-mcp-1.0.0.tgz
 ```
 
 ## Pre-rename audit archive · all sections below describe the previous build
