@@ -144,11 +144,10 @@ node "$bin" doctor                     # читает и проверяет жу
 
 ### Запуск напрямую из релиза
 
-После публикации замените `<release-tgz-url>` точным HTTPS-адресом
-**вложения** выбранной версии. Пример массива команды:
+Используйте готовый архив из [GitHub Releases](https://github.com/qaantemir/sp-toolkit-mcp/releases/tag/v1.0.0):
 
 ```json
-["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"]
+["npx", "--yes", "--ignore-scripts", "--package=https://github.com/qaantemir/sp-toolkit-mcp/releases/download/v1.0.0/sp-toolkit-mcp-1.0.0.tgz", "--", "sp-toolkit-mcp"]
 ```
 
 Команда скачивает и запускает код без проверки отдельного файла SHA-256.

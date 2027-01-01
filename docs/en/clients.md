@@ -10,8 +10,7 @@ launch the client from that terminal. Use a secret manager for ongoing use.
 ## OpenCode V2
 
 Merge `sp` into `mcp.servers` in the relevant `opencode.json` or
-`opencode.jsonc`. Replace `<release-tgz-url>` with a trusted, versioned HTTPS
-asset URL once available; do not use the literal placeholder.
+`opencode.jsonc`. This example pins the published npm version.
 
 ```json
 {
@@ -23,7 +22,7 @@ asset URL once available; do not use the literal placeholder.
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 120000 },
-        "command": ["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"],
+        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.0.0"],
         "environment": {
           "SP_SYNC_URL": "{env:SP_SYNC_URL}",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -85,7 +84,7 @@ client-specific. Alternatively use `npx` with the remaining OpenCode command
 elements as separate arguments, or use the equivalent npm command:
 
 ```json
-["npm", "exec", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"]
+["npm", "exec", "--yes", "--ignore-scripts", "--package=sp-toolkit-mcp@1.0.0", "--", "sp-toolkit-mcp"]
 ```
 
 Use the compiled `.tgz`, not a GitHub source archive or `git+https` checkout.

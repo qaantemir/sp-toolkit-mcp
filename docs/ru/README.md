@@ -48,7 +48,8 @@
 | [Changelog](../../CHANGELOG.md) | [История изменений](../../CHANGELOG.ru.md) |
 | [Third-party code and licenses](../../THIRD_PARTY_NOTICES.md) | [Сторонний код и лицензии](../../THIRD_PARTY_NOTICES.ru.md) |
 | [Public release report and checksums](../en/release/public-release-readiness.md) | [Отчёт о готовности публичного выпуска и хеши](release/public-release-readiness.md) |
-| [Manual GitHub release procedure](../en/release/process.md) | [Ручная публикация на GitHub](release/process.md) |
+| [Maintainer guide](../en/maintainer.md) | [Руководство сопровождающего](maintainer.md) |
+| [Release procedure](../en/release/process.md) | [Порядок выпуска](release/process.md) |
 | [Production readiness report](../en/readiness-report.md) | [Готовность к эксплуатации](readiness-report.md) |
 | [Production readiness criteria](../en/release/readiness-matrix.md) | [Критерии готовности к эксплуатации](release/readiness-matrix.md) |
 | [Security findings and fixes](../en/release/security-audit.md) | [Результаты проверки безопасности и исправления](release/security-audit.md) |

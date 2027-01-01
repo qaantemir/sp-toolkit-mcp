@@ -9,9 +9,8 @@
 
 ## OpenCode V2
 
-Добавьте `sp` в `mcp.servers` нужного файла `opencode.json` или `opencode.jsonc`. После
-выпуска замените `<release-tgz-url>` доверенным HTTPS-адресом вложения конкретной версии. Не
-оставляйте заполнитель как есть.
+Добавьте `sp` в `mcp.servers` нужного файла `opencode.json` или `opencode.jsonc`.
+В примере закреплена опубликованная версия из npm.
 
 ```json
 {
@@ -23,7 +22,7 @@
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 120000 },
-        "command": ["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"],
+        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.0.0"],
         "environment": {
           "SP_SYNC_URL": "{env:SP_SYNC_URL}",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -85,7 +84,7 @@ mcp_servers:
 Равнозначная команда npm:
 
 ```json
-["npm", "exec", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"]
+["npm", "exec", "--yes", "--ignore-scripts", "--package=sp-toolkit-mcp@1.0.0", "--", "sp-toolkit-mcp"]
 ```
 
 Используйте готовый `.tgz`, а не архив исходников GitHub или `git+https`. Не вводите обычный

@@ -7,7 +7,7 @@ Older prereleases and unverified upstream revisions have no support commitment.
 
 ## Report privately
 
-Use **Security → Report a vulnerability** in this repository when available.
+Use [Security → Report a vulnerability](https://github.com/qaantemir/sp-toolkit-mcp/security/advisories/new).
 If private reporting is unavailable, ask the maintainer to enable it via a
 generic issue **without any vulnerability details**. Wait for a private
 channel before sharing a reproduction. No response deadline is promised.
