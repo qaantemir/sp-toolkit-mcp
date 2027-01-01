@@ -21,6 +21,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash } from 'node:crypto';
 import { SUPER_SYNC_ERROR_CODES } from '../vendor/supersync-http-constants';
 import { toolProfile } from './profiles';
+import { checkpoint } from './checkpoint';
 
 const writers = {
   ...commands,
@@ -284,17 +285,34 @@ export function connect(env: NodeJS.ProcessEnv) {
   );
   url.pathname = url.pathname.replace(/\/$/, '') + '/api/sync/ops';
   const issued = new WeakSet<Cursor>();
-  const boundaries = new WeakMap<
-    Cursor,
-    {
-      barrier: Cursor['clock'];
-      menu: Cursor['clock'];
-      data: Cursor['clock'];
-      fields: Map<string, Cursor['clock']>;
-      localTime: Map<string, number>;
-      repair?: { seq: number; digest: string; clock: Cursor['clock']; outcome: string };
-    }
-  >();
+  type Boundary = {
+    root?: string;
+    tip?: string;
+    barrier: Cursor['clock'];
+    menu: Cursor['clock'];
+    data: Cursor['clock'];
+    fields: Map<string, Cursor['clock']>;
+    localTime: Map<string, number>;
+    repair?: { seq: number; digest: string; clock: Cursor['clock']; outcome: string };
+  };
+  const boundaries = new WeakMap<Cursor, Boundary>();
+  type Progress = {
+    kind: 'bootstrap';
+    progress: Cursor;
+    boundary: Boundary;
+    pages: number;
+    remaining: number;
+    expires: number;
+    latest: number;
+    resumes: number;
+  };
+  type Saved = Progress | { kind: 'committed'; cursor: Cursor; boundary: Boundary };
+  type BootstrapRun = Pick<Progress, 'expires' | 'resumes'> & { saved?: Progress };
+  const cache = env.SP_CHECKPOINT_DIR
+    ? checkpoint<Saved>(env.SP_CHECKPOINT_DIR, url.href, env)
+    : undefined;
+  const anchor = (row: SuperSyncServerOperation, snapshotClock?: Cursor['clock']) =>
+    createHash('sha256').update(JSON.stringify([row, snapshotClock])).digest('hex');
   const receipts = new WeakMap<Cursor, { id: string; digest: string; receivedAt: number; outcome: string }>();
   // Pinned OperationUploadService clamps future client times at server receipt + 60s.
   const digest = (op: SuperSyncServerOperation['op'], receivedAt?: number) =>
@@ -341,21 +359,108 @@ export function connect(env: NodeJS.ProcessEnv) {
   let latestRoot: string | undefined;
   let highWater = 0;
   let acceptedClock: Cursor['clock'] = {};
-  const pull = (previous?: Cursor) => replay(previous);
+  const newBudget = () => ({ remaining: 256 * 1024 * 1024, deadline: performance.now() + 180_000, pages: 200 });
+  let started = false;
+  let lastSave = -Infinity;
+  let checkpointStatus = cache ? 'unused' : 'disabled';
+  const pull = async (previous?: Cursor, rebuild = false) => {
+    const start = performance.now();
+    const budget = newBudget();
+    try {
+      const next = await synchronize(budget, previous, rebuild);
+      if (env.SP_SYNC_DIAGNOSTICS === 'true')
+        console.error(JSON.stringify({ ready: true, seq: next.seq, checkpoint: checkpointStatus,
+          elapsedMs: Math.round(performance.now() - start) }));
+      return next;
+    } catch (error) {
+      if (env.SP_SYNC_DIAGNOSTICS === 'true')
+        console.error(JSON.stringify({ ready: false, checkpoint: checkpointStatus,
+          elapsedMs: Math.round(performance.now() - start),
+          limit: error instanceof Error && error.message === 'PAGE_LIMIT'
+            ? budget.pages < 0 ? 'pages' : 'deadline' : undefined }));
+      throw error;
+    }
+  };
+  const synchronize = async (budget: ReturnType<typeof newBudget>, previous?: Cursor, rebuild = false) => {
+    const initial = !started;
+    started = true;
+    let firstPage: Awaited<ReturnType<typeof download>> | undefined;
+    let bootstrap: BootstrapRun | undefined;
+    if (initial && cache && !previous) {
+      const bypass = rebuild || !!(await pending());
+      const saved = cache.load(bypass);
+      checkpointStatus = bypass ? 'bypassed' : saved ? 'rejected' : 'miss';
+      if (!bypass && !store && !saved) bootstrap = { expires: Date.now() + 180_000, resumes: 0 };
+      if (saved && (saved.kind === 'committed' || (saved.kind === 'bootstrap' && !store &&
+          saved.resumes < 3 && saved.pages > 2 && saved.expires > Date.now()))) {
+        const { boundary } = saved;
+        const cursor = saved.kind === 'committed' ? saved.cursor : saved.progress;
+        // The pinned server preserves sequence numbers across wipes. Verify both
+        // the authoritative full-state boundary and the retained end of the prefix.
+        budget.pages--;
+        const root = await download(0, 1, budget);
+        if (root.ops.length)
+          requireValid(root.hasMore ? root.ops[0].serverSeq < root.latestSeq : root.ops[0].serverSeq === root.latestSeq, 'GAP');
+        if (root.ops.length && root.latestSeq >= (saved.kind === 'bootstrap' ? saved.latest : cursor.seq) &&
+            anchor(root.ops[0], root.snapshotVectorClock) === boundary.root) {
+          budget.pages--;
+          const tail = await download(cursor.seq - 1, 500, budget);
+          if (tail.hasMore) requireValid(tail.ops.length && tail.ops.at(-1)!.serverSeq < tail.latestSeq, 'GAP');
+          if (tail.ops.length && tail.latestSeq >= root.latestSeq && anchor(tail.ops[0]) === boundary.tip &&
+              snapshot.safeParse(cursor.state).success) {
+            validate(cursor.state);
+            if (saved.kind === 'bootstrap') {
+              const deadline = performance.now() + saved.expires - Date.now();
+              const remaining = saved.remaining - (256 * 1024 * 1024 - budget.remaining);
+              const resumes = saved.resumes + 1;
+              // Charge verification and the resume attempt before using private progress.
+              const charged = { ...saved, remaining, pages: saved.pages - 2, resumes };
+              if (deadline <= performance.now() || remaining <= 0 || !cache.save(charged))
+                return replay(undefined, undefined, undefined, budget);
+              budget.deadline = Math.min(budget.deadline, deadline);
+              budget.remaining = remaining;
+              budget.pages = charged.pages;
+              bootstrap = { expires: saved.expires, resumes, saved };
+              checkpointStatus = 'resuming';
+            } else {
+              boundaries.set(cursor, boundary);
+              issued.add(cursor);
+              previous = cursor;
+              checkpointStatus = 'restored';
+            }
+            if (tail.ops.length > 1 || !tail.hasMore)
+              firstPage = { ...tail, ops: tail.ops.slice(1) };
+          }
+        }
+      }
+    }
+    const next = await replay(previous, undefined, undefined, budget, firstPage, bootstrap);
+    if (cache && next.seq !== previous?.seq && performance.now() - lastSave >= 30_000) {
+      lastSave = performance.now();
+      if (!cache.save({ kind: 'committed', cursor: next, boundary: boundaries.get(next)! })) checkpointStatus = 'save_failed';
+    }
+    return next;
+  };
   const replay = async (
     previous?: Cursor,
     requiredRepair?: {digest:string; latestSeq:number; clock:Cursor['clock']},
     retry?: {op:SuperSyncServerOperation['op'];payload:unknown;proof:string;seq:number},
-    budget = { remaining: 256 * 1024 * 1024, deadline: performance.now() + 180_000, pages: 200 },
+    budget = newBudget(),
+    firstPage?: Awaited<ReturnType<typeof download>>,
+    bootstrapRun?: BootstrapRun,
   ): Promise<Cursor> => {
     requireValid(!previous || issued.has(previous), 'CONFIG');
-    let seq = previous?.seq ?? 0;
-    let localCompletion = previous?.localCompletion;
-    let receivedAt = previous?.receivedAt;
-    let state = previous?.state;
-    const seen = new Set(previous?.seen);
-    let clock = previous?.clock ?? {};
-    const saved = previous && boundaries.get(previous);
+    const base = previous ?? bootstrapRun?.saved?.progress;
+    let seq = base?.seq ?? 0;
+    let localCompletion = base?.localCompletion;
+    let receivedAt = base?.receivedAt;
+    let state = base?.state;
+    const seen = new Set(base?.seen);
+    let clock = base?.clock ?? {};
+    const saved = previous ? boundaries.get(previous) : bootstrapRun?.saved?.boundary;
+    let nextSave = performance.now() + 5000;
+    let rootAnchor = saved?.root;
+    let tip = saved?.tip;
     let barrier = saved?.barrier ?? clock;
     let menu = saved?.menu ?? clock;
     const data = { ...(saved?.data ?? clock) };
@@ -368,9 +473,14 @@ export function connect(env: NodeJS.ProcessEnv) {
     let beforeClock: Cursor['clock'] | undefined;
     let observed = previous && receipts.get(previous);
     if (observed?.id !== head?.id) observed = undefined;
-    while (budget.pages-- > 0) {
+    while (firstPage || budget.pages-- > 0) {
       requireValid(performance.now() < budget.deadline, 'PAGE_LIMIT');
-      const { ops, latestSeq, hasMore, snapshotVectorClock } = await download(seq, 500, budget);
+      const { ops, latestSeq, hasMore, snapshotVectorClock } = firstPage ?? await download(seq, 500, budget);
+      firstPage = undefined;
+      if (cache && ops.length) {
+        if (!seq) rootAnchor = anchor(ops[0], snapshotVectorClock);
+        tip = anchor(ops[ops.length - 1]);
+      }
       for (const { serverSeq, op, receivedAt: timestamp } of ops) {
         requireValid(performance.now() < budget.deadline, 'PAGE_LIMIT');
         requireValid(Number.isSafeInteger(timestamp) && timestamp >= 0, 'CONTRACT');
@@ -541,6 +651,25 @@ export function connect(env: NodeJS.ProcessEnv) {
         seq = serverSeq;
       }
       requireValid(hasMore ? ops.length && seq < latestSeq : seq === latestSeq, 'GAP');
+      if (hasMore && bootstrapRun && cache && state && receivedAt !== undefined &&
+          performance.now() >= nextSave && performance.now() + 1000 < budget.deadline && budget.pages > 2) {
+        // A page can end between related operations. Skip unsafe cuts without
+        // changing continuous replay, and never issue this intermediate cursor.
+        nextSave = performance.now() + 5000;
+        try {
+          if (snapshot.safeParse(state).success) {
+            validate(state);
+            const persisted = cache.save({
+              kind: 'bootstrap', progress: { state, seq, clock, seen, receivedAt, localCompletion },
+              boundary: { barrier, menu, data, fields, repair, localTime, root: rootAnchor, tip },
+              pages: budget.pages, remaining: budget.remaining, latest: latestSeq,
+              expires: bootstrapRun.expires, resumes: bootstrapRun.resumes,
+            });
+            if (persisted && env.SP_SYNC_DIAGNOSTICS === 'true')
+              console.error(JSON.stringify({ ready: false, bootstrapSeq: seq, latestSeq, checkpoint: 'bootstrap' }));
+          }
+        } catch { /* An incomplete relationship can be valid by the end of replay. */ }
+      }
       if (!hasMore) {
         requireValid(state, 'NO_BASE');
         if (seq !== (previous?.seq ?? 0))
@@ -572,7 +701,7 @@ export function connect(env: NodeJS.ProcessEnv) {
         }
         const cursor = { state, seq, clock, seen, receivedAt, ...(localCompletion && {localCompletion}) };
         issued.add(cursor);
-        boundaries.set(cursor, { barrier, menu, data, fields, repair, localTime });
+        boundaries.set(cursor, { barrier, menu, data, fields, repair, localTime, root: rootAnchor, tip });
         latestRoot = seen.values().next().value;
         acceptedClock = {...clock};
         highWater = Math.max(highWater, seq);
@@ -1058,6 +1187,7 @@ export function connect(env: NodeJS.ProcessEnv) {
     };
   }
   return Object.assign(pull, {
+    checkpointStatus: () => checkpointStatus,
     allowsTool: (name: string) => profile.has(name),
     send,
     pending,

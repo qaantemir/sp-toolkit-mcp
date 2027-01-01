@@ -1,3 +1,12 @@
+# 1.1.0 · Unreleased
+
+[Release notes](docs/en/release/notes-1.1.0.md)
+
+- Use native Argon2id when available, with unchanged parameters and a bounded
+  256-entry decrypt cache. [Measurements](docs/en/release/replay-profile.md).
+- Add optional [encrypted restart and read-only bootstrap recovery](docs/en/architecture.md)
+  and opt-in stderr diagnostics. The MCP schemas remain unchanged.
+
 # 1.0.1
 
 Replay supported remote sync settings without overwriting device-local preferences.

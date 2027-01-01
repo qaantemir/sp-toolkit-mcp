@@ -1,4 +1,5 @@
 import { argon2id } from 'hash-wasm';
+import crypto from 'node:crypto';
 import { KEY_LENGTH, SALT_LENGTH, getRandomBytes } from './web-crypto';
 
 // These parameters (and the salt|iv|ciphertext wire format in encryption.ts)
@@ -47,6 +48,14 @@ const deriveKeyBytesArgon = async (
   password: string,
   salt: Uint8Array,
 ): Promise<Uint8Array> =>
+  // Node 24 before 24.7 still needs the upstream WASM implementation.
+  typeof crypto.argon2 === 'function' ? new Promise((resolve, reject) => {
+    crypto.argon2('argon2id', {
+      message: password, nonce: salt, tagLength: KEY_LENGTH,
+      parallelism: _argon2Params.parallelism, passes: _argon2Params.iterations,
+      memory: _argon2Params.memorySize,
+    }, (error, bytes) => error ? reject(error) : resolve(new Uint8Array(bytes)));
+  }) :
   argon2id({
     password,
     salt,

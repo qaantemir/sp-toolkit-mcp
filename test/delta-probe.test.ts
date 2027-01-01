@@ -35,11 +35,14 @@ test('local probe reports only public replay metadata and never writes', async (
         SP_SYNC_URL: url, SP_SYNC_TOKEN: secret,
         SP_ENCRYPTION_PASSWORD: password, SP_MODE: 'read-write', SP_ALLOW_DESTRUCTIVE_OPERATIONS: 'true',
       } });
-      let output = '';
+      let output = '', diagnostics = '';
       child.stdout.on('data', chunk => output += chunk);
-      child.stderr.on('data', chunk => output += chunk);
+      child.stderr.on('data', chunk => diagnostics += chunk);
       expect((await once(child, 'close'))[0]).toBe(status);
       expect(output).not.toContain(secret);
+      expect(diagnostics).not.toContain(secret);
+      // Early Node 24 emits a SQLite warning on stderr, outside the JSON protocol.
+      if (diagnostics) expect(diagnostics).toMatch(/^\(node:\d+\) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n\(Use `node --trace-warnings \.\.\.` to show where the warning was created\)\n$/);
       return output;
     }
     await run('scripts/build-delta.mjs', 0);

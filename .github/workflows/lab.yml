@@ -43,8 +43,9 @@ jobs:
           for file in vendor/*.ts vendor/encryption/*.ts; do
             package=sync-core
             if [[ "$file" == vendor/supersync-http-* ]]; then package=shared-schema; fi
-            cmp "$file" "$SP_ROOT/packages/$package/src/${file#vendor/}"
-          done
+            diff -U0 --label "a/$file" --label "b/$file" \
+              "$SP_ROOT/packages/$package/src/${file#vendor/}" "$file" || test "$?" = 1
+          done | cmp - scripts/node-encryption.patch
       - run: docker build -t sp-toolkit-mcp-lab:6104ba7 -f "$SP_ROOT/packages/super-sync-server/Dockerfile" "$SP_ROOT"
       - if: inputs.web
         working-directory: upstream

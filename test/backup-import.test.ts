@@ -89,6 +89,11 @@ describe.runIf(process.env.RUN_SP_LAB === '1')('encrypted BACKUP_IMPORT on Compo
       const initial = await snapshot(fixture(), 1);
       const writer = connect(env);
       const base = await writer();
+      const cachedReader = () => connect({
+        SP_SYNC_URL: url, SP_SYNC_TOKEN: token, SP_ENCRYPTION_PASSWORD: env.SP_ENCRYPTION_PASSWORD,
+        SP_CHECKPOINT_DIR: dir,
+      });
+      expect(await cachedReader()()).toEqual(base);
       expect([...base.seen]).toEqual([initial.opId]);
       await runFlow(writer, base, 'start_timer', { id: 't', expectedSeq: 1 }, false);
       const input = { projectId: 'INBOX_PROJECT', title: `SP-LAB-${randomUUID()}`, expectedSeq: 1 };
@@ -136,6 +141,9 @@ describe.runIf(process.env.RUN_SP_LAB === '1')('encrypted BACKUP_IMPORT on Compo
       await expect(writer(before)).rejects.toThrow('CLOCK');
       const restart = connect(env);
       const cold = await restart();
+      const afterBackup = cachedReader();
+      expect(await afterBackup()).toEqual(cold);
+      expect(afterBackup.checkpointStatus()).toBe('rejected');
       expect(cold.seq).toBe(seq);
       expect([...cold.seen]).toEqual([backup.opId]);
       expect(cold.clock).toEqual(clock);

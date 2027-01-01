@@ -14,7 +14,8 @@
 
 - `vendor/supersync-http-*.ts` взяты из `packages/shared-schema/src`,
   остальные файлы TypeScript в `vendor/` — из `packages/sync-core/src`.
-  Это неизменённые копии под лицензией исходного репозитория.
+  Под лицензией исходного репозитория. Локальные изменения: Argon2id Node
+  (`encryption/argon2.ts`) и размер кеша (`encryption/session-cache.ts`).
 - `scripts/reducers.mjs` собирает `vendor/reducers.js` из кода приложения,
   общей схемы и зависимостей с адаптерами для запуска без интерфейса и
   управления журналированием. `dist/core.js` содержит скомпилированный код

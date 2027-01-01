@@ -168,6 +168,8 @@ The server reads process environment variables at startup. It does not load
 | `SP_MODE` | `read-only` (default), or `read-write`. |
 | `SP_CLIENT_ID` | Required for writes: unique persistent device ID, 16–64 characters from `A-Za-z0-9_-`. Generate once with `node -p "crypto.randomUUID()"`. |
 | `SP_STATE_DIR` | Absolute private directory, default `~/.local/state/sp-toolkit-mcp`. Use a separate directory per account. |
+| `SP_CHECKPOINT_DIR` | Since 1.1.0, off by default. Existing private absolute directory (0700) for [encrypted restart cache](docs/en/architecture.md). Keep separate from the outbox. |
+| `SP_SYNC_DIAGNOSTICS` | Since 1.1.0. `true` enables aggregate sync results and page/deadline reasons on stderr. Default off. |
 | `SP_ALLOW_DESTRUCTIVE_OPERATIONS` | `false` by default. `true` in write mode enables deletions, corrections and other destructive tools. |
 | `SP_EXCLUSIVE_WRITER` | `false` by default. Requires destructive access; asserts you have stopped other writers. |
 | `TZ` | Process time zone used for local calendar calculations. |

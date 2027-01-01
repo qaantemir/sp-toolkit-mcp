@@ -2,6 +2,8 @@
 
 [English](../en/README.md) · [Главная страница](../../README.ru.md)
 
+[Глоссарий восстановления](../../GLOSSARY.ru.md)
+
 Начните с [настройки в режиме чтения](../../README.ru.md#быстрый-старт), затем [подключите клиент](clients.md).
 Перед включением записи изучите [семь каскадов](../../README.ru.md#перед-включением-записи) и [порядок восстановления](release/upgrade.md).
 
@@ -44,6 +46,8 @@
 
 | English | Русский |
 |---|---|
+| [Release 1.1.0](../en/release/notes-1.1.0.md) | [Версия 1.1.0](release/notes-1.1.0.md) |
+| [Candidate 1.1.0-rc.1](../en/release/notes-1.1.0-rc.1.md) | [Кандидат 1.1.0-rc.1](release/notes-1.1.0-rc.1.md) |
 | [Release 1.0.1](../en/release/notes-1.0.1.md) | [Выпуск 1.0.1](release/notes-1.0.1.md) |
 | [Release notes and installation](../en/release/notes-1.0.0.md) | [Описание релиза и установка](release/notes-1.0.0.md) |
 | [Changelog](../../CHANGELOG.md) | [История изменений](../../CHANGELOG.ru.md) |
@@ -57,6 +61,7 @@
 | [Agent scenarios and evaluation protocol](../en/release/agent-evaluation.md) | [Сценарии и методика оценки агентов](release/agent-evaluation.md) |
 | [G8: safety and answer quality](../en/release/g8-assessment.md) | [G8: безопасность и качество ответов](release/g8-assessment.md) |
 | [Performance measurements](../en/release/performance.md) | [Измерения производительности](release/performance.md) |
+| [Replay profile for 1.1.0](../en/release/replay-profile.md) | [Профиль replay для 1.1.0](release/replay-profile.md) |
 | [Package migration tests](../en/release/upgrade-test.md) | [Тесты миграции установленных пакетов](release/upgrade-test.md) |
 | [Deferred options](../en/release/options.md) | [Отложенные возможности](release/options.md) |
 

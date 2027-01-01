@@ -2,6 +2,8 @@
 
 [Русский](../ru/README.md) · [Project home](../../README.md)
 
+[Recovery glossary](../../GLOSSARY.md)
+
 Start with the [read-only setup](../../README.md#quick-start), then [connect your client](clients.md).
 Before enabling writes, review the [seven cascades](../../README.md#before-enabling-writes) and [recovery steps](release/upgrade.md).
 
@@ -44,6 +46,8 @@ Before enabling writes, review the [seven cascades](../../README.md#before-enabl
 
 | English | Русский |
 |---|---|
+| [Release 1.1.0](release/notes-1.1.0.md) | [Версия 1.1.0](../ru/release/notes-1.1.0.md) |
+| [Candidate 1.1.0-rc.1](release/notes-1.1.0-rc.1.md) | [Кандидат 1.1.0-rc.1](../ru/release/notes-1.1.0-rc.1.md) |
 | [Release 1.0.1](release/notes-1.0.1.md) | [Выпуск 1.0.1](../ru/release/notes-1.0.1.md) |
 | [Release notes and installation](release/notes-1.0.0.md) | [Описание релиза и установка](../ru/release/notes-1.0.0.md) |
 | [Changelog](../../CHANGELOG.md) | [История изменений](../../CHANGELOG.ru.md) |
@@ -57,6 +61,7 @@ Before enabling writes, review the [seven cascades](../../README.md#before-enabl
 | [Agent scenarios and evaluation protocol](release/agent-evaluation.md) | [Сценарии и методика оценки агентов](../ru/release/agent-evaluation.md) |
 | [G8: safety and answer quality](release/g8-assessment.md) | [G8: безопасность и качество ответов](../ru/release/g8-assessment.md) |
 | [Performance measurements](release/performance.md) | [Измерения производительности](../ru/release/performance.md) |
+| [Replay profile for 1.1.0](release/replay-profile.md) | [Профиль replay для 1.1.0](../ru/release/replay-profile.md) |
 | [Package migration tests](release/upgrade-test.md) | [Тесты миграции установленных пакетов](../ru/release/upgrade-test.md) |
 | [Deferred options](release/options.md) | [Отложенные возможности](../ru/release/options.md) |
 

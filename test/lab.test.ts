@@ -277,7 +277,7 @@ describe.runIf(process.env.RUN_SP_LAB === '1')('self-hosted encrypted journal', 
       await delayedTimer(await isolated());
     });
 
-    test('migration, SDK and recovery', { timeout: 60000 }, async () => {
+    test('migration, SDK and recovery', { timeout: 60000 }, async ({ onTestFinished }) => {
     const { token } = await seed('test/create-user', {
       email: `${randomUUID()}@example.org`,
       password: randomUUID(),
@@ -315,6 +315,11 @@ describe.runIf(process.env.RUN_SP_LAB === '1')('self-hosted encrypted journal', 
       token,
     );
     const initial = await pull();
+    const cacheDir = mkdtempSync(join(tmpdir(), 'sp-lab-cache-'));
+    onTestFinished(() => rmSync(cacheDir, { recursive: true, force: true }));
+    const cached = () => connect({ SP_SYNC_URL: url, SP_ENCRYPTION_PASSWORD: password,
+      SP_SYNC_TOKEN: token, SP_CHECKPOINT_DIR: cacheDir });
+    expect(await cached()()).toEqual(initial);
     await expect(
       connect({ SP_SYNC_URL: url, SP_ENCRYPTION_PASSWORD: randomUUID(), SP_SYNC_TOKEN: token })(),
     ).rejects.toThrow('DECRYPT');
@@ -372,6 +377,11 @@ describe.runIf(process.env.RUN_SP_LAB === '1')('self-hosted encrypted journal', 
     );
     const updated = await pull(initial);
     expect(updated.seq).toBe(3);
+    for (let i = 0; i < 2; i++) {
+      const restarted = cached();
+      expect(await restarted()).toEqual(updated);
+      expect(restarted.checkpointStatus()).toBe('restored');
+    }
     expect(updated.state.globalConfig).toMatchObject({
       misc:{isDisableAnimations:true},tasks:{isMarkdownFormattingInNotesEnabled:false,notesTemplate:'lab'},
     });
