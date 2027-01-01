@@ -48,7 +48,8 @@ Before enabling writes, review the [seven cascades](../../README.md#before-enabl
 | [Changelog](../../CHANGELOG.md) | [История изменений](../../CHANGELOG.ru.md) |
 | [Third-party code and licenses](../../THIRD_PARTY_NOTICES.md) | [Сторонний код и лицензии](../../THIRD_PARTY_NOTICES.ru.md) |
 | [Public release report and checksums](release/public-release-readiness.md) | [Отчёт о готовности публичного выпуска и хеши](../ru/release/public-release-readiness.md) |
-| [Manual GitHub release procedure](release/process.md) | [Ручная публикация на GitHub](../ru/release/process.md) |
+| [Maintainer guide](maintainer.md) | [Руководство сопровождающего](../ru/maintainer.md) |
+| [Release procedure](release/process.md) | [Порядок выпуска](../ru/release/process.md) |
 | [Production readiness report](readiness-report.md) | [Готовность к эксплуатации](../ru/readiness-report.md) |
 | [Production readiness criteria](release/readiness-matrix.md) | [Критерии готовности к эксплуатации](../ru/release/readiness-matrix.md) |
 | [Security findings and fixes](release/security-audit.md) | [Результаты проверки безопасности и исправления](../ru/release/security-audit.md) |

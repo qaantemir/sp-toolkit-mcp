@@ -141,11 +141,10 @@ stdio. Start the client with the variables above, request `tools/list`
 
 ### Launch directly from a release
 
-After a release is available, replace `<release-tgz-url>` with the exact
-HTTPS **asset** URL from the chosen version. Example command array:
+Use the compiled archive from [GitHub Releases](https://github.com/qaantemir/sp-toolkit-mcp/releases/tag/v1.0.0):
 
 ```json
-["npx", "--yes", "--ignore-scripts", "--package=<release-tgz-url>", "--", "sp-toolkit-mcp"]
+["npx", "--yes", "--ignore-scripts", "--package=https://github.com/qaantemir/sp-toolkit-mcp/releases/download/v1.0.0/sp-toolkit-mcp-1.0.0.tgz", "--", "sp-toolkit-mcp"]
 ```
 
 This downloads and runs code, without verifying your separate SHA-256 file.
