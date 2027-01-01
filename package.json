@@ -53,21 +53,21 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@angular/compiler": "22.3.2",
-    "@angular/core": "22.3.2",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@ngrx/entity": "22.0.1",
     "@ngrx/store": "22.0.1",
     "@noble/ciphers": "2.5.0",
     "hash-wasm": "4.13.0",
     "rxjs": "7.8.2",
-    "uuidv7": "1.0.2",
+    "uuidv7": "1.2.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "4.1.12",
-    "esbuild": "0.28.1",
+    "esbuild": "0.28.2",
     "oxlint": "1.99.0",
     "prettier": "3.10.3",
     "typescript": "^6.0.0",
