@@ -21,7 +21,7 @@ jobs:
       NODE_TLS_REJECT_UNAUTHORIZED: '1'
       SP_ROOT: ${{ github.workspace }}/upstream
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -29,7 +29,7 @@ jobs:
           node-version: 26
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: super-productivity/super-productivity
           ref: 6104ba7bb7abc7e4e5a256ad0e139d5fed6ef0f8
