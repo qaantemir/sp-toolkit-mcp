@@ -4,6 +4,9 @@
 
 [Recovery glossary](../../GLOSSARY.md)
 
+**Current release: [1.2.0](release/notes-1.2.0.md).** See [project status changes](features.md),
+[upgrade instructions](release/upgrade.md) and [verification history](implementation-progress.md).
+
 Start with the [read-only setup](../../README.md#quick-start), then [connect your client](clients.md).
 Before enabling writes, review the [seven cascades](../../README.md#before-enabling-writes) and [recovery steps](release/upgrade.md).
 
@@ -50,13 +53,13 @@ Before enabling writes, review the [seven cascades](../../README.md#before-enabl
 | [Release 1.1.0](release/notes-1.1.0.md) | [Версия 1.1.0](../ru/release/notes-1.1.0.md) |
 | [Candidate 1.1.0-rc.1](release/notes-1.1.0-rc.1.md) | [Кандидат 1.1.0-rc.1](../ru/release/notes-1.1.0-rc.1.md) |
 | [Release 1.0.1](release/notes-1.0.1.md) | [Выпуск 1.0.1](../ru/release/notes-1.0.1.md) |
-| [Release notes and installation](release/notes-1.0.0.md) | [Описание релиза и установка](../ru/release/notes-1.0.0.md) |
+| [First release 1.0.0](release/notes-1.0.0.md) | [Первый выпуск 1.0.0](../ru/release/notes-1.0.0.md) |
 | [Changelog](../../CHANGELOG.md) | [История изменений](../../CHANGELOG.ru.md) |
 | [Third-party code and licenses](../../THIRD_PARTY_NOTICES.md) | [Сторонний код и лицензии](../../THIRD_PARTY_NOTICES.ru.md) |
-| [Public release report and checksums](release/public-release-readiness.md) | [Отчёт о готовности публичного выпуска и хеши](../ru/release/public-release-readiness.md) |
+| [Archive: public release 1.0.0](release/public-release-readiness.md) | [Архив: публичный выпуск 1.0.0](../ru/release/public-release-readiness.md) |
 | [Maintainer guide](maintainer.md) | [Руководство сопровождающего](../ru/maintainer.md) |
 | [Release procedure](release/process.md) | [Порядок выпуска](../ru/release/process.md) |
-| [Production readiness report](readiness-report.md) | [Готовность к эксплуатации](../ru/readiness-report.md) |
+| [Archive: production readiness 1.0.0](readiness-report.md) | [Архив: готовность 1.0.0 к эксплуатации](../ru/readiness-report.md) |
 | [Production readiness criteria](release/readiness-matrix.md) | [Критерии готовности к эксплуатации](../ru/release/readiness-matrix.md) |
 | [Security findings and fixes](release/security-audit.md) | [Результаты проверки безопасности и исправления](../ru/release/security-audit.md) |
 | [Agent scenarios and evaluation protocol](release/agent-evaluation.md) | [Сценарии и методика оценки агентов](../ru/release/agent-evaluation.md) |

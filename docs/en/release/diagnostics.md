@@ -1,6 +1,11 @@
-# Diagnostics · 1.0.0
+# Diagnostics
 
 [Русский](../../ru/release/diagnostics.md) · [Documentation](../README.md)
+
+Set `SP_SYNC_DIAGNOSTICS=true` to log sync summaries to stderr. Check `ready`
+before interpreting `checkpoint`: `restored` means the cached base was accepted,
+not that the entire sync succeeded. For `PAGE_LIMIT`, `limit` distinguishes
+`pages` from `deadline`. See [recovery](../architecture.md).
 
 With no arguments the server starts on stdio. Commands print one JSON object to stdout,
 including diagnostic errors. Node warnings and invalid argument messages go to stderr.

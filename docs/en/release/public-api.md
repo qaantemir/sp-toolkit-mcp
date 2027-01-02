@@ -2,6 +2,9 @@
 
 [Русский](../../ru/release/public-api.md) · [Documentation](../README.md)
 
+**Current 1.2 catalog:** [all 164 tools](../tools-reference.md) · [access levels](../tool-matrix.md).
+For the actual tools enabled in a client, use `tools/list`. The JSON below is a historical baseline.
+
 **1.0.0 index:** [tools, inputs and annotations](../../release/tools.json) ·
 [envelope and error codes](../../release/response.json) · [read data](../../release/read-results.json) ·
 [command data](../../release/command-results.json) · [CLI](diagnostics.md) ·
@@ -14,8 +17,8 @@ imply rollback. Text content mirrors the JSON envelope. The reply limit is
 65,536 bytes; `BUSY` rejects new calls at 64 outstanding requests.
 
 The [snapshot](../../release/tools.json) pins names, purposes, input schemas, annotations and minimum
-permissions. `npm test` compares actual discovery through the MCP SDK. Update only after
-reviewing the diff, using `npx --no-install vitest run test/public-api.test.ts -u`. For
+permissions. `npm test` compares actual discovery through the MCP SDK. Review
+contract changes separately; do not regenerate the baseline to resolve a mismatch. For
 semantics and examples see the [reference](../tools-reference.md).
 
 Four files were frozen in `1.0.0-rc.1`. From the repository root run

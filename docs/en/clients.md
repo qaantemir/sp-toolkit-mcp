@@ -22,7 +22,7 @@ Merge `sp` into `mcp.servers` in the relevant `opencode.json` or
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 120000 },
-        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.0.0"],
+        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.2.0"],
         "environment": {
           "SP_SYNC_URL": "{env:SP_SYNC_URL}",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -84,7 +84,7 @@ client-specific. Alternatively use `npx` with the remaining OpenCode command
 elements as separate arguments, or use the equivalent npm command:
 
 ```json
-["npm", "exec", "--yes", "--ignore-scripts", "--package=sp-toolkit-mcp@1.0.0", "--", "sp-toolkit-mcp"]
+["npm", "exec", "--yes", "--ignore-scripts", "--package=sp-toolkit-mcp@1.2.0", "--", "sp-toolkit-mcp"]
 ```
 
 Use the compiled `.tgz`, not a GitHub source archive or `git+https` checkout.
