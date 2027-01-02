@@ -1,4 +1,5 @@
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { readFileSync, globSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
@@ -77,8 +78,10 @@ for DEL check cascades, CRT links, UPD field clearing and BATCH atomicity.
 
 |actionType / source|entity|op|input|candidate handlers|replay|
 |---|---|---|---|---|---|`);
+using api = new API();
 for (const [file, text] of files.filter(([f]) => f.endsWith('.actions.ts'))) {
-  const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  using parsed = api.createSourceFile(file, text);
+  const tree = parsed.sourceFile;
   function visit(node) {
     if (
       ts.isPropertyAssignment(node) &&
@@ -127,7 +130,7 @@ for (const [file, text] of files.filter(([f]) => f.endsWith('.actions.ts'))) {
         `|[\`${action}\`](${link}${file}#L${line})|${entity}|${op}|\`${input}\`|${refs.join(' ')}|${coverage}|`,
       );
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(tree);
 }
