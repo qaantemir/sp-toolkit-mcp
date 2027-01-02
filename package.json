@@ -72,6 +72,6 @@
     "oxlint": "1.100.0",
     "prettier": "3.10.3",
     "typescript": "^6.0.0",
-    "vitest": "^4.1.0"
+    "vitest": "^5.1.2"
   }
 }
