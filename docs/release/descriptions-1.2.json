@@ -1,0 +1,6 @@
+{
+  "archive_project": "Archive a project without moving or completing its tasks.",
+  "unarchive_project": "Restore an archived project that was not completed.",
+  "complete_project": "Complete and archive a project with no unfinished tasks.",
+  "reopen_project": "Reopen a completed project without changing task status."
+}

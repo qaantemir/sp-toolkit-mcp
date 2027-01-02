@@ -5,6 +5,15 @@
 Short build identifiers below — SHA-256 prefixes of archives, not Git commits. Current builds:
 [production](readiness-report.md) and [public build](release/public-release-readiness.md).
 
+## 1.2.0-rc.1
+
+Isolated Compose: 545 tests passed, 5 skipped, 98.88% line coverage.
+The installed package passed 18 checks including OpenCode and Hermes.
+SP Web: `base` and `extended` passed. After exhausting the disk quota,
+`extended` needed a relocated temporary build and the relative translation
+path restored. SuperSync tests covered both orders of task creation and
+project archival or completion. [Concurrency limits](release/notes-1.2.0.md).
+
 ## 1.0.0 and RC
 
 The 24-hour service completed successfully: `SOAK_PASS 24 2873 86426403.90062399`. Ordinary

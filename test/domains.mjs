@@ -624,6 +624,13 @@ export async function domains(
       await write('update_task', { id, notes: '', timeEstimate: 0 });
       await write('move_task', { id, targetProjectId: project });
       await write('move_to_backlog', { id });
+      if (!live && group === 'collections') {
+        await write('archive_project', { id: project });
+        if (!(await read('get_project', { id: project })).isArchived ||
+            (await read('get_project_backlog', { id: project })).items[0]?.id !== id)
+          throw Error('ARCHIVE_WITH_BACKLOG');
+        await write('unarchive_project', { id: project });
+      }
       if ((await read('get_project_backlog', { id: project })).items[0]?.id !== id)
         throw Error('BACKLOG');
       await write('remove_from_backlog', { id });
@@ -631,6 +638,14 @@ export async function domains(
         const main = await list('get_project_tasks', { id: project });
         if (main.length !== 1 || main[0].id !== id || main[0].projectId !== project ||
             (await read('get_project_backlog', { id: project })).total !== 0) throw Error('REMOVE_FROM_BACKLOG');
+        if (group === 'collections') {
+          await write('complete_task', { id });
+          await write('complete_project', { id: project });
+          if (!(await read('get_project', { id: project })).isDone) throw Error('COMPLETE_WITH_TASK');
+          await write('reopen_project', { id: project });
+          if (!(await read('get_task', { id })).isDone) throw Error('REOPEN_CHANGED_TASK');
+          await write('reopen_task', { id });
+        }
       }
       await write('move_task', { id, targetProjectId: 'INBOX_PROJECT' });
       await write('set_deadline', { id, deadlineDay: '2099-01-01' });

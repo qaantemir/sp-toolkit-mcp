@@ -46,6 +46,7 @@
 
 | English | Русский |
 |---|---|
+| [Release 1.2.0](../en/release/notes-1.2.0.md) | [Версия 1.2.0](release/notes-1.2.0.md) |
 | [Release 1.1.0](../en/release/notes-1.1.0.md) | [Версия 1.1.0](release/notes-1.1.0.md) |
 | [Candidate 1.1.0-rc.1](../en/release/notes-1.1.0-rc.1.md) | [Кандидат 1.1.0-rc.1](release/notes-1.1.0-rc.1.md) |
 | [Release 1.0.1](../en/release/notes-1.0.1.md) | [Выпуск 1.0.1](release/notes-1.0.1.md) |

@@ -532,6 +532,58 @@ test.for(['CONFLICT_CONCURRENT','VALIDATION_FAILED'])('a durable %s survives los
   expect(current.state.task.entities.t.timeSpent).toBe(61250);
 });
 
+test.for(['archive_project', 'complete_project'] as const)('%s does not discard a concurrent task', {timeout:15000}, async (name, { onTestFinished }) => {
+  const { env, rows, posts, box } = await journal(onTestFinished);
+  const writer = connect(env);
+  const { next: base } = await execute(writer, await writer(), 'create_project', { title: 'Race', expectedSeq: 1 }, false);
+  const id = rows[1].op.entityId!;
+  const other = connect({ ...env, SP_CLIENT_ID: randomUUID(), SP_STATE_DIR: mkdtempSync(join(env.SP_STATE_DIR, 'other-')) });
+  await execute(other, await other(), 'create_task', { projectId: id, title: 'Concurrent', expectedSeq: 2 }, false);
+  const task = rows[2].op.entityId!;
+  await expect(execute(writer, base, name, { id, expectedSeq: 2 }, false)).rejects.toThrow('APPLIED_REFRESH');
+  const cold = await connect(env)();
+  expect(cold.state.project.entities[id]).toMatchObject({ isArchived: true, taskIds: [task] });
+  expect(cold.state.task.entities[task]).toMatchObject({ projectId: id, isDone: false });
+  expect(await box.load()).toBeUndefined();
+  expect(posts).toHaveLength(3);
+  // Missing the original snapshot is not the same as missing only the new task.
+  delete rows[3].op.vectorClock.lab;
+  await expect(connect(env)()).rejects.toThrow('CLOCK');
+});
+
+test('a populated project survives cached replay and a lost archive acknowledgement', async ({ onTestFinished }) => {
+  const { env, rows, posts, fault, box } = await journal(onTestFinished);
+  const writer = connect(env);
+  await execute(writer, await writer(), 'create_project', { title: 'Archive me', expectedSeq: 1 }, false);
+  const id = rows[1].op.entityId!;
+  const cache = { ...env, SP_CHECKPOINT_DIR: mkdtempSync(join(env.SP_STATE_DIR, 'project-')) };
+  const cachedWriter = connect(cache);
+  const stale = await cachedWriter();
+  await execute(writer, await writer(), 'create_task', { projectId: id, title: 'Open', expectedSeq: 2 }, false);
+  const task = rows[2].op.entityId!;
+  await expect(execute(cachedWriter, await cachedWriter(stale), 'archive_project', { id, expectedSeq: 2 }, false))
+    .rejects.toThrow('CONFLICT');
+  await expect(execute(writer, await writer(), 'complete_project', { id, expectedSeq: 3 }, false))
+    .rejects.toThrow('UNSUPPORTED');
+  expect(posts).toHaveLength(2);
+  fault.loseReply = true;
+  await expect(execute(writer, await writer(), 'archive_project', { id, expectedSeq: 3 }, false))
+    .rejects.toThrow('UNCONFIRMED');
+  fault.offline = fault.loseReply = false;
+  const retry = connect(env);
+  const { next } = await runFlow(retry, await retry(), 'sync_push', { operationId: rows[3].op.id }, false);
+  expect(await box.load()).toBeUndefined();
+  expect(posts).toHaveLength(3);
+  const restarted = connect(cache);
+  const archived = await restarted();
+  expect(restarted.checkpointStatus()).toBe('restored');
+  expect(archived.state.project.entities[id]).toMatchObject({ isArchived: true, taskIds: [task] });
+  expect(archived.state.task).toEqual(next.state.task);
+  const restored = await execute(restarted, archived, 'unarchive_project', { id, expectedSeq: 4 }, false);
+  expect(restored.next.state.project.entities[id].isArchived).toBe(false);
+  expect(restored.next.state.task).toEqual(next.state.task);
+}, 15000);
+
 test('a late menu can miss title and visibility but must observe project creation',async({onTestFinished})=>{
   const {env,rows,fault}=await journal(onTestFinished);
   const writer=connect(env);

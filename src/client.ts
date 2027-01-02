@@ -132,6 +132,18 @@ function taskEdit(op:Delta, payload:unknown) {
   return {keys,moving,additive,replacement,commutative:additive || text || moving || replacement};
 }
 
+function projectEdit(op: Delta, payload: unknown) {
+  if (op.entityType === 'PROJECT' && op.entityId && [
+    '[Project] Archive Project', '[Project] Complete Project',
+    '[Project] Unarchive Project', '[Project] Reopen Project',
+  ].includes(op.actionType)) return { project: op.entityId, kind: 'status' as const };
+  if (op.actionType !== '[Task Shared] addTask' || op.entityType !== 'TASK') return;
+  const a = (payload as {actionPayload?: {task?: {projectId?: string; repeatCfgId?: string};
+    workContextId?: string; workContextType?: string}})?.actionPayload;
+  if (a?.workContextType === 'PROJECT' && a.task?.projectId && a.task.projectId === a.workContextId &&
+      !a.task.repeatCfgId) return { project: a.task.projectId, kind: 'add' as const };
+}
+
 function originalOutcome(before:State, op:Delta, payload:unknown, peers:[Delta,unknown][], actual:State) {
   const first=apply(before,op,payload);
   validate(first);
@@ -286,6 +298,7 @@ export function connect(env: NodeJS.ProcessEnv) {
   url.pathname = url.pathname.replace(/\/$/, '') + '/api/sync/ops';
   const issued = new WeakSet<Cursor>();
   type Boundary = {
+    lastProjectEdit?: { project: string; kind: 'add' | 'status'; before: Cursor['clock'] };
     root?: string;
     tip?: string;
     barrier: Cursor['clock'];
@@ -461,6 +474,7 @@ export function connect(env: NodeJS.ProcessEnv) {
     let nextSave = performance.now() + 5000;
     let rootAnchor = saved?.root;
     let tip = saved?.tip;
+    let lastProjectEdit = saved?.lastProjectEdit;
     let barrier = saved?.barrier ?? clock;
     let menu = saved?.menu ?? clock;
     const data = { ...(saved?.data ?? clock) };
@@ -564,8 +578,17 @@ export function connect(env: NodeJS.ProcessEnv) {
           (op.actionType === '[Project] Update Project' || op.actionType === '[Project] Toggle hide from menu');
         const membership = !presentation && ['ALL', 'PROJECT', 'TAG'].includes(op.entityType);
         const independent = presentation || op.entityType === 'TASK' || op.entityType === 'NOTE';
+        // A status flag and one adjacent task insertion touch disjoint project fields.
+        // Both must observe the entire common prefix. Never relax the next barrier.
+        const edit = projectEdit(op, payload);
+        const pair = edit && lastProjectEdit && edit.project === lastProjectEdit.project &&
+          edit.kind !== lastProjectEdit.kind && observes(lastProjectEdit.before);
+        lastProjectEdit = edit && observes(clock) ? { ...edit, before: clock } : undefined;
         if (head?.seq !== undefined && seq >= head.seq && op.id !== head.id && !observed) {
-          if ((commutative || tree) && concurrent.length < 20) {
+          const projectPeer = seq === head.seq && edit && (edit.kind === 'status'
+            ? head.name === 'create_task'
+            : ['archive_project','complete_project','unarchive_project','reopen_project'].includes(head.name));
+          if ((commutative || tree || projectPeer) && concurrent.length < 20) {
             if (seq === head.seq) {
               beforeConcurrent = structuredClone(state);
               beforeClock=clock;
@@ -573,7 +596,7 @@ export function connect(env: NodeJS.ProcessEnv) {
             if (beforeConcurrent) concurrent.push([op, payload]);
           } else beforeConcurrent = undefined;
         }
-        if (!observes(tree ? menu : commutative ? barrier : independent ? data : clock)) {
+        if (!pair && !observes(tree ? menu : commutative ? barrier : independent ? data : clock)) {
           if (cascades(op)) {
             const own = head?.id === op.id && op.clientId === clientId &&
               head.matches(op, timestamp);
@@ -604,7 +627,7 @@ export function connect(env: NodeJS.ProcessEnv) {
           if (replacement) fields.set(lastSet,next);
         }
         if (!commutative && !tree) {
-          barrier = next;
+          barrier = pair ? { ...data } : next;
           fields.clear();
         }
         if (bootstrap) {
@@ -636,7 +659,7 @@ export function connect(env: NodeJS.ProcessEnv) {
           // A failed post-check may have left the caller's cursor partway through the peers.
           if (previous && previous.seq > head.seq!) return replay(undefined,undefined,undefined,budget);
           let isolated = state;
-          if (beforeConcurrent && (commutative ||
+          if (beforeConcurrent && (commutative || (pair && concurrent.length === 1) ||
               (independent && concurrent.every(([peer])=>peer.entityType==='MENU_TREE'))) &&
               !(additive && absoluteTime(head.name))) {
             // Confirm the original business result only when both serializations
@@ -661,7 +684,7 @@ export function connect(env: NodeJS.ProcessEnv) {
             validate(state);
             const persisted = cache.save({
               kind: 'bootstrap', progress: { state, seq, clock, seen, receivedAt, localCompletion },
-              boundary: { barrier, menu, data, fields, repair, localTime, root: rootAnchor, tip },
+              boundary: { barrier, menu, data, fields, repair, localTime, root: rootAnchor, tip, lastProjectEdit },
               pages: budget.pages, remaining: budget.remaining, latest: latestSeq,
               expires: bootstrapRun.expires, resumes: bootstrapRun.resumes,
             });
@@ -701,7 +724,7 @@ export function connect(env: NodeJS.ProcessEnv) {
         }
         const cursor = { state, seq, clock, seen, receivedAt, ...(localCompletion && {localCompletion}) };
         issued.add(cursor);
-        boundaries.set(cursor, { barrier, menu, data, fields, repair, localTime, root: rootAnchor, tip });
+        boundaries.set(cursor, { barrier, menu, data, fields, repair, localTime, root: rootAnchor, tip, lastProjectEdit });
         latestRoot = seen.values().next().value;
         acceptedClock = {...clock};
         highWater = Math.max(highWater, seq);
