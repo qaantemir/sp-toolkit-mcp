@@ -6,6 +6,8 @@ import { dueAfterWait, occurrence } from './recurrence';
 import { requireTimerTarget } from './worklog';
 import { AppliedRefresh } from './receipt';
 import { confirmationId } from './confirmation';
+import { tree } from './hierarchy';
+import type { BatchStep, Batch } from './outbox';
 
 type Connection = ReturnType<typeof connect>;
 
@@ -41,9 +43,18 @@ function flow(description: string, schema: z.ZodObject, destructive = false, rea
     readOnly,
   };
 }
+const copy = z.strictObject({ sourceId: id, projectId: id, title: text.optional(),
+  includeSubtasks: z.boolean().optional(), copyTags: z.boolean().optional() });
+const update = z.union([
+  commands.update_task.schema.omit({ expectedSeq: true }).refine(v => Object.keys(v).length > 1),
+  single.extend({ targetProjectId: id }),
+  single.extend({ addTagId: id }),
+  single.extend({ removeTagId: id }),
+  single.extend({ date: z.iso.date() }),
+]);
 const batches = {
-  batch_create_tasks: ['create_task', create],
-  batch_update_tasks: ['update_task', item],
+  batch_create_tasks: ['create_task', z.union([create, copy])],
+  batch_update_tasks: ['update_task', update],
   batch_complete_tasks: ['complete_task', single],
   batch_delete_tasks: ['delete_task', item],
 } as const;
@@ -53,6 +64,9 @@ function batch(name: keyof typeof batches, description: string) {
     z.strictObject({
       expectedSeq,
       items: z.array(batches[name][1]).min(1).max(20),
+      ...(name !== 'batch_delete_tasks' && {batchId:z.uuid().optional().describe(
+        'Use a fresh UUID per batch, required for copying. Reuse it with unchanged items and current expectedSeq to resume on this device.')}),
+      ...(name === 'batch_complete_tasks' && { includeSubtasks: z.boolean().optional(), reopen: z.boolean().optional() }),
       ...(name === 'batch_delete_tasks' && { confirmationId }),
       dryRun: z.boolean().default(false),
     }),
@@ -85,15 +99,15 @@ export const flows = {
   ),
   batch_create_tasks: batch(
     'batch_create_tasks',
-    'Create up to 20 project tasks in order. Non-atomic.',
+    'Create tasks or copy sourceId into projectId, optionally with subtasks and regular tags. Up to 20 writes including child edits and tags. Non-atomic.',
   ),
   batch_update_tasks: batch(
     'batch_update_tasks',
-    'Rename up to 20 distinct leaf tasks. Non-atomic.',
+    'Edit fields on leaves, move trees, add or remove a tag, or plan a future date. One operation per distinct task, up to 20. Non-atomic.',
   ),
   batch_complete_tasks: batch(
     'batch_complete_tasks',
-    'Complete up to 20 distinct open leaf tasks. Non-atomic.',
+    'Complete or reopen tasks. Set includeSubtasks for whole trees. Up to 20 status changes. Non-atomic.',
   ),
   batch_delete_tasks: batch(
     'batch_delete_tasks',
@@ -145,6 +159,7 @@ export async function runFlow(
   allowDelete: boolean,
 ) {
   const spec = flows[name];
+  requireValid(pull.allowsTool(name), 'FORBIDDEN');
   requireValid(!spec.destructive || allowDelete, 'FORBIDDEN');
   const parsed = spec.schema.safeParse(input);
   requireValid(parsed.success, 'INVALID_PARAMS');
@@ -256,7 +271,7 @@ export async function runFlow(
       data: { operationId: pending.id, id: pending.entityId, status: 'queued' },
     };
   }
-  requireValid(!pending, 'PENDING');
+  requireValid(!pending || (args.batchId && pending.batch?.id===args.batchId && !args.dryRun), 'PENDING');
   requireValid(base.seq === args.expectedSeq, 'CONFLICT');
   if (name === 'generate_occurrence') {
     const {id, date, dryRun} = generate.parse(args);
@@ -334,58 +349,141 @@ export async function runFlow(
       allowDelete,
     );
   }
-  const [action] = batches[name];
-  const items = args.items as Record<string, unknown>[];
-  const ids = new Set();
-  const timer = await pull.timer?.();
-  let state = structuredClone(base.state);
-  for (const item of items) {
-    if (item.id) {
-      requireValid(!ids.has(item.id), 'INVALID_PARAMS');
-      requireValid(!state.task.entities[String(item.id)]?.subTaskIds?.length &&
-        !state.task.entities[String(item.id)]?.repeatCfgId, 'UNSUPPORTED');
-      ids.add(item.id);
-    }
-    const op = commands[action].prepare(state, { ...item, expectedSeq: base.seq });
-    state = apply(state, op, op.payload);
-    validate(state);
-    if (timer) requireTimerTarget(state, timer.value.id);
+  const {batchId, expectedSeq:_seq, dryRun, ...params} = args;
+  const request = JSON.stringify([name,params]);
+  const root = base.seen.values().next().value!;
+  const saved = batchId ? (await pull.loadBatch?.(String(batchId)))?.value : undefined;
+  requireValid(!saved || (saved.request===request && saved.root===root),'CONFLICT');
+  const results: Batch['results'] = saved?.results ?? [];
+  const {steps,ids} = saved ? {steps:saved.steps,ids:[]} : await planBatch(pull,base,name,args);
+  for (const step of steps) requireValid(pull.allowsTool(step.action),'FORBIDDEN');
+  const start = saved?.seq ?? base.seq;
+  if (pending) requireValid(saved && pending.batch?.index===results.length &&
+    pending.seq===start+results.length,'CONFLICT');
+  if (results.length<steps.length) requireValid(base.seq===start+results.length ||
+    (pending && base.seen.has(pending.id) && base.seq===start+results.length+1),'CONFLICT');
+  if (dryRun) {
+    requireValid(!saved,'CONFLICT');
+    return { next: base, data: { status: 'preview', count: steps.length, ids: [...ids] } };
   }
-  if (args.dryRun)
-    return { next: base, data: { status: 'preview', count: items.length, ids: [...ids] } };
+  if (batchId && !saved) {
+    requireValid(pull.startBatch,'FORBIDDEN');
+    await pull.startBatch(String(batchId),{root,request,steps,seq:start,results});
+  }
+  function details(failedIndex:number|null = null) {
+    if (!batchId) return {};
+    return {batchId,steps:steps.map(({itemIndex,action},i)=>({itemIndex,action,
+      status:i<results.length?'confirmed':i===failedIndex?'unconfirmed':'unattempted'}))};
+  }
   let next = base;
-  const results = [];
-  for (const item of items) {
+  for (let i=results.length;i<steps.length;i++) {
+    const step = steps[i];
     try {
       const current = await pull(next);
       requireValid(current.seq === next.seq, 'CONFLICT');
-      const r = await execute(
-        pull,
-        current,
-        action,
-        { ...item, expectedSeq: next.seq },
-        allowDelete,
-      );
-      results.push(r.data);
+      const r = await execute(pull,current,step.action,
+        resolve(step,results.map(r=>r.id),start+i),allowDelete,
+        batchId ? {id:String(batchId),index:i} : undefined);
+      requireValid(r.data.operationId && r.data.id && r.data.status==='confirmed','UNCONFIRMED');
+      results.push({id:r.data.id,operationId:r.data.operationId,status:'confirmed'});
       next = r.next;
     } catch (error) {
       if (error instanceof AppliedRefresh) {
-        results.push(error.data);
-        const unattempted=items.length-results.length;
-        return {next:error.next,data:{status:unattempted?'partial':'confirmed',results,failedIndex:null,unattempted},error};
+        results.push({...error.data,status:'confirmed'});
+        const unattempted=steps.length-results.length;
+        return {next:error.next,data:{status:unattempted?'partial':'confirmed',results,failedIndex:null,unattempted,...details()},error};
       }
-      if (!results.length) throw error;
-      return {
-        next,
-        data: {
-          status: 'partial',
-          results,
-          failedIndex: results.length,
-          unattempted: items.length - results.length - 1,
-        },
-        error,
-      };
+      if (!results.length && !batchId) throw error;
+      return {next,data:{status:'partial',results,failedIndex:i,unattempted:steps.length-i-1,...details(i)},error};
     }
   }
-  return { next, data: { status: 'confirmed', results } };
+  return { next, data: { status: 'confirmed', results,...details() } };
+}
+
+function resolve(step: BatchStep, created: string[], expectedSeq: number) {
+  return { ...step.input, expectedSeq,
+    ...(step.parent !== undefined && {parentId: created[step.parent]}),
+    ...(step.task !== undefined && {id: created[step.task]}) };
+}
+
+async function planBatch(pull:Connection,base:Cursor,name:keyof typeof batches,args:Record<string,unknown>) {
+  const items = args.items as Record<string, unknown>[];
+  const ids = new Set<string>();
+  const timer = await pull.timer?.();
+  let state = structuredClone(base.state);
+  const steps: BatchStep[] = [];
+  let itemIndex = 0;
+  // Only step indices survive preflight: execute allocates fresh IDs for real creates.
+  const simulated: string[] = [];
+  function add(input: Omit<BatchStep,'itemIndex'>) {
+    const step = {...input,itemIndex};
+    requireValid(steps.length < 20, 'RESULT_LIMIT');
+    requireValid(pull.allowsTool(step.action), 'FORBIDDEN');
+    const op = commands[step.action].prepare(state, resolve(step, simulated, base.seq));
+    if (op.entityType === 'TASK')
+      requireValid(!/^SP-TEST-/i.test(state.task.entities[op.entityId]?.title.trim() ?? ''), 'FORBIDDEN');
+    state = apply(state, op, op.payload);
+    validate(state);
+    requireValid(snapshot.safeParse(state).success, 'SNAPSHOT');
+    if (timer) requireTimerTarget(state, timer.value.id);
+    simulated.push(op.entityId);
+    return steps.push(step) - 1;
+  }
+  function distinct(id: string) {
+    requireValid(!ids.has(id), 'INVALID_PARAMS');
+    ids.add(id);
+  }
+  for (;itemIndex<items.length;itemIndex++) {
+    const item = items[itemIndex];
+    if (name === 'batch_create_tasks') {
+      if (!item.sourceId) {
+        add({action:'create_task', input:item});
+        continue;
+      }
+      const source = tree(base.state, String(item.sourceId));
+      if (item.includeSubtasks) requireValid(pull.allowsTool('create_subtask'), 'FORBIDDEN');
+      if (item.copyTags) requireValid(pull.allowsTool('add_tag_to_task'), 'FORBIDDEN');
+      const children = item.includeSubtasks ? source.subTasks : [];
+      const root = add({action:'create_task', input:{projectId:item.projectId,
+        title:item.title ?? source.title, notes:source.notes ?? '',
+        timeEstimate:source.subTasks.length ? 0 : source.timeEstimate ?? 0}});
+      function tags(task: number, tagIds: string[]) {
+        if (item.copyTags) for (const tagId of tagIds)
+          add({action:'add_tag_to_task', task, input:{tagId}});
+      }
+      tags(root, source.tagIds);
+      for (const child of children) {
+        const task = add({action:'create_subtask', parent:root, input:{title:child.title}});
+        if (child.notes || child.timeEstimate)
+          add({action:'update_task', task, input:{notes:child.notes ?? '', timeEstimate:child.timeEstimate ?? 0}});
+        tags(task, child.tagIds);
+      }
+      continue;
+    }
+    const id = String(item.id);
+    distinct(id);
+    const task = state.task.entities[id];
+    requireValid(!task?.repeatCfgId, 'UNSUPPORTED');
+    if (name === 'batch_complete_tasks' && args.includeSubtasks) {
+      const root = tree(state, id);
+      const before = steps.length;
+      for (const child of root.subTasks) distinct(child.id);
+      for (const t of args.reopen ? [root,...root.subTasks] : [...root.subTasks,root])
+        if (Boolean(t.isDone) === Boolean(args.reopen))
+          add({action:args.reopen ? 'reopen_task' : 'complete_task', input:{id:t.id}});
+      requireValid(steps.length > before, 'CONFLICT');
+    } else if (item.targetProjectId) {
+      add({action:'move_task', input:item});
+    } else if (item.addTagId || item.removeTagId) {
+      add({action:item.addTagId ? 'add_tag_to_task' : 'remove_tag_from_task',
+        input:{id, tagId:item.addTagId ?? item.removeTagId}});
+    } else if (item.date) {
+      add({action:'plan_for_day', input:item});
+    } else {
+      requireValid(!task?.subTaskIds?.length, 'UNSUPPORTED');
+      add({action:args.reopen ? 'reopen_task' : batches[name][0], input:item});
+    }
+  }
+  if (items.some(item=>item.sourceId)) requireValid(args.batchId,'INVALID_PARAMS');
+  return {steps,ids};
 }

@@ -2,7 +2,7 @@
 
 [Русский](../ru/tool-matrix.md) · [Documentation](README.md)
 
-**1.2.0 catalog.** Names and permissions describe the current full profile.
+**1.3.0 catalog.** Names and permissions describe the current full profile.
 [1.2.0](release/notes-1.2.0.md) supports archiving, restoring, completing and
 reopening populated projects. See [RC and release checks](implementation-progress.md).
 Per-tool results below span multiple versions; PASS does not imply a new

@@ -2,6 +2,16 @@
 
 [Русский](../../ru/release/upgrade.md) · [Documentation](../README.md)
 
+## 1.2 → 1.3
+
+Resolve pending operations before switching versions. Stop the old process and
+preserve the device ID, credentials and `SP_STATE_DIR`. Do not alternate clients
+of different versions on this directory. Existing calls keep their result shape.
+For [resumable batches](../features.md), save a new UUID before sending and pass
+it as `batchId`. The encrypted plan and receipts remain in local SQLite, including
+after completion. A different device or an empty directory cannot deduplicate
+these requests. Do not retry on a new installation without checking server state.
+
 ## 1.1 → 1.2
 
 Stop the old server and keep `SP_CLIENT_ID`, `SP_STATE_DIR` and the outbox.

@@ -80,7 +80,9 @@ retry with the same ID. To automatically generate the next occurrence when a tas
 completed, enable `recurrence` along with `tasks`. Otherwise completion can be confirmed with
 only a partial result.
 
-`batch_*` and `duplicate_task` belong to `tasks`, as do the commands they invoke. The separate
+`batch_*` and `duplicate_task` belong to `tasks`. In the 1.3 release,
+preflight also checks each underlying command: copying children needs `subtasks`,
+assigning or removing tags needs `tags`, and planning dates needs `planner`. The separate
 `subtasks` group controls hierarchy operations. Ordinary task commands may still accept a
 subtask ID if the specific command permits it.
 

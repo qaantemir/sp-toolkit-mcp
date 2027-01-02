@@ -477,6 +477,48 @@ export async function domains(
         if (stats.ms!==180000) throw Error('STATS');
       };
       await checkTree(false,false);
+      if (!live && group === 'archive-tree') {
+        const batch = async (name,args,count) => {
+          args = {...args,batchId:randomUUID()};
+          const preview = await read(name,{...args,expectedSeq:seq,dryRun:true});
+          if (preview.count!==count || preview.status!=='preview') throw Error('PREVIEW');
+          const r = await call(name,{...args,expectedSeq:seq});
+          seq += count;
+          if (r.seq!==seq || r.data.status!=='confirmed' || r.data.results.length!==count) throw Error('ACK');
+          await verify(seq,name,undefined,owned);
+          return r.data.results.map(t=>t.id);
+        };
+        const [copy,first,,,second] = await batch('batch_create_tasks',{items:[{
+          sourceId:root,projectId:'INBOX_PROJECT',includeSubtasks:true,copyTags:true,
+        }]},7);
+        for (const id of [copy,first,second]) {
+          if (!id || owned.has(id)) throw Error('COLLISION');
+          owned.add(id);
+        }
+        const copied = await read('get_task',{id:copy});
+        if (!isDeepStrictEqual(copied.subTaskIds,[first,second]) || copied.timeSpent ||
+            copied.timeEstimate!==180000) throw Error('TREE');
+        await verify(seq,'copy_tree',[copy,first,second],owned);
+        await batch('batch_update_tasks',{items:[{id:first,removeTagId:tagId},{id:second,priority:1,notes:'Changed'}]},2);
+        for (const reopen of [false,true,false])
+          await batch('batch_complete_tasks',{items:[{id:copy}],includeSubtasks:true,reopen},3);
+        const archive = {id:root,additionalIds:[copy],expectedSeq:seq};
+        const preview = await read('archive_task',{...archive,dryRun:true});
+        const all = [root,copy,...ids.slice(1),first,second];
+        if (!isDeepStrictEqual(preview.affectedIds,all) || preview.timeSpent!==180000) throw Error('SCOPE');
+        const r = await call('archive_task',archive);
+        if (r.seq!==++seq || r.data.status!=='confirmed') throw Error('ACK');
+        await verify(seq,'archive_task_tree',all,owned);
+        await checkTree(true,false);
+        await write('restore_task',{id:root});
+        await write('complete_task',{id:root});
+        await write('restore_task',{id:copy});
+        await write('remove_tag_from_task',{id:second,tagId});
+        for (const id of [first,second]) await write('update_task',{id,notes:''});
+        await write('delete_task',{id:copy,title:run,children:[first,second].map(id=>({id,title:run}))});
+        owned.delete(first);
+        owned.delete(second);
+      }
       for (const name of ['archive_task','restore_task']) {
         const preview=await read(name,{id:root,expectedSeq:seq,dryRun:true});
         if (preview.status!=='preview' || preview.affectedIds.join()!==ids.join() || preview.timeSpent!==180000)
@@ -921,7 +963,17 @@ export async function domains(
       if (!isDeepStrictEqual((await today()).filter(k=>owned.has(k)),pair.toReversed())) throw Error('ORDER');
       for (const id of [a,b]) await write('remove_from_today',{id});
       if (!isDeepStrictEqual(await today(),before)) throw Error('CLEANUP');
-      for (const id of [a, b]) await write('plan_for_day', { id, date });
+      if (!live && group==='planner') {
+        const project = await write('create_project',{title:run});
+        for (const change of [{targetProjectId:project},{targetProjectId:'INBOX_PROJECT'},{date}]) {
+          const r = await call('batch_update_tasks',{batchId:randomUUID(),expectedSeq:seq,
+            items:[a,b].map(id=>({id,...change}))});
+          seq+=2;
+          if (r.seq!==seq || r.data.status!=='confirmed') throw Error('BATCH');
+          await verify(seq,'batch_update_tasks',undefined,owned);
+        }
+        await write('delete_project',{id:project,title:run});
+      } else for (const id of [a, b]) await write('plan_for_day', { id, date });
       const moved = await call('reorder_planner', {
         date,
         fromIndex: 1,

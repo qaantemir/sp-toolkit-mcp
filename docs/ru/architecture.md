@@ -1,4 +1,4 @@
-# Архитектура и ADR · 1.2.0
+# Архитектура и ADR · 1.3.0
 
 [English](../en/architecture.md) · [Документация](README.md)
 

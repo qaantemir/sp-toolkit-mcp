@@ -1,4 +1,4 @@
-# Architecture and decision records · 1.2.0
+# Architecture and decision records · 1.3.0
 
 [Русский](../ru/architecture.md) · [Documentation](README.md)
 

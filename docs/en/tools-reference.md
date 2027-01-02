@@ -1100,9 +1100,9 @@ read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740
 
 ## archive_task
 
-Archive a completed tree and historical sessions across all contexts. First dryRun, show the plan and stop. Wait for a new user message explicitly approving that plan before execution. Confirm the exact sessionDays. Requires SP_EXCLUSIVE_WRITER except for dryRun.
+Archive a completed tree and up to 19 additionalIds (completed roots) plus historical sessions across all contexts. First dryRun, show the plan and stop. Wait for a new user message explicitly approving that plan before execution. Confirm the exact sessionDays. Requires SP_EXCLUSIVE_WRITER except for dryRun.
 
-read-write + SP_ALLOW_DESTRUCTIVE_OPERATIONS=true · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `id`*: `string minLength=1, maxLength=255`; `dryRun`: `boolean`; `confirmationId`: `uuid`; `sessionDays`: `array<{contextType: "PROJECT" | "TAG"; id: string minLength=1, maxLength=255; date: date}> maxItems=500`
+read-write + SP_ALLOW_DESTRUCTIVE_OPERATIONS=true · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `id`*: `string minLength=1, maxLength=255`; `dryRun`: `boolean`; `confirmationId`: `uuid`; `additionalIds`: `array<string minLength=1, maxLength=255> minItems=1, maxItems=19`; `sessionDays`: `array<{contextType: "PROJECT" | "TAG"; id: string minLength=1, maxLength=255; date: date}> maxItems=500`
 
 `{"id":"t","expectedSeq":6}`
 
@@ -1260,25 +1260,25 @@ read-write + SP_ALLOW_DESTRUCTIVE_OPERATIONS=true · `sessionId`*: `uuid`; `expe
 
 ## batch_create_tasks
 
-Create up to 20 project tasks in order. Non-atomic.
+Create tasks or copy sourceId into projectId, optionally with subtasks and regular tags. Up to 20 writes including child edits and tags. Non-atomic.
 
-read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{projectId: string minLength=1, maxLength=255; title: string minLength=1, maxLength=500}> minItems=1, maxItems=20`; `dryRun`: `boolean default=false`
+read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{projectId: string minLength=1, maxLength=255; title: string minLength=1, maxLength=500} | {sourceId: string minLength=1, maxLength=255; projectId: string minLength=1, maxLength=255; title?: string minLength=1, maxLength=500; includeSubtasks?: boolean; copyTags?: boolean}> minItems=1, maxItems=20`; `batchId`: `uuid`; `dryRun`: `boolean default=false`
 
 `{"expectedSeq":1,"items":[{"projectId":"INBOX_PROJECT","title":"Task"}]}`
 
 ## batch_update_tasks
 
-Rename up to 20 distinct leaf tasks. Non-atomic.
+Edit fields on leaves, move trees, add or remove a tag, or plan a future date. One operation per distinct task, up to 20. Non-atomic.
 
-read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{id: string minLength=1, maxLength=255; title: string minLength=1, maxLength=500}> minItems=1, maxItems=20`; `dryRun`: `boolean default=false`
+read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{id: string minLength=1, maxLength=255; title?: string minLength=1, maxLength=500; priority?: 1 | 2 | 3 | null; notes?: string maxLength=8192; timeEstimate?: integer minimum=0, maximum=9007199254740991} | {id: string minLength=1, maxLength=255; targetProjectId: string minLength=1, maxLength=255} | {id: string minLength=1, maxLength=255; addTagId: string minLength=1, maxLength=255} | {id: string minLength=1, maxLength=255; removeTagId: string minLength=1, maxLength=255} | {id: string minLength=1, maxLength=255; date: date}> minItems=1, maxItems=20`; `batchId`: `uuid`; `dryRun`: `boolean default=false`
 
 `{"expectedSeq":2,"items":[{"id":"t","title":"Edited"}]}`
 
 ## batch_complete_tasks
 
-Complete up to 20 distinct open leaf tasks. Non-atomic.
+Complete or reopen tasks. Set includeSubtasks for whole trees. Up to 20 status changes. Non-atomic.
 
-read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{id: string minLength=1, maxLength=255}> minItems=1, maxItems=20`; `dryRun`: `boolean default=false`
+read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{id: string minLength=1, maxLength=255}> minItems=1, maxItems=20`; `batchId`: `uuid`; `includeSubtasks`: `boolean`; `reopen`: `boolean`; `dryRun`: `boolean default=false`
 
 `{"expectedSeq":3,"items":[{"id":"t"}]}`
 

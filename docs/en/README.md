@@ -4,7 +4,7 @@
 
 [Recovery glossary](../../GLOSSARY.md)
 
-**Current release: [1.2.0](release/notes-1.2.0.md).** See [project status changes](features.md),
+**Current release: [1.3.0](release/notes-1.3.0.md).** See [task batches](features.md),
 [upgrade instructions](release/upgrade.md) and [verification history](implementation-progress.md).
 
 Start with the [read-only setup](../../README.md#quick-start), then [connect your client](clients.md).
@@ -49,6 +49,8 @@ Before enabling writes, review the [seven cascades](../../README.md#before-enabl
 
 | English | Русский |
 |---|---|
+| [Release 1.3.0](release/notes-1.3.0.md) | [Версия 1.3.0](../ru/release/notes-1.3.0.md) |
+| [Candidate 1.3.0-rc.1](release/notes-1.3.0-rc.1.md) | [Кандидат 1.3.0-rc.1](../ru/release/notes-1.3.0-rc.1.md) |
 | [Release 1.2.0](release/notes-1.2.0.md) | [Версия 1.2.0](../ru/release/notes-1.2.0.md) |
 | [Release 1.1.0](release/notes-1.1.0.md) | [Версия 1.1.0](../ru/release/notes-1.1.0.md) |
 | [Candidate 1.1.0-rc.1](release/notes-1.1.0-rc.1.md) | [Кандидат 1.1.0-rc.1](../ru/release/notes-1.1.0-rc.1.md) |

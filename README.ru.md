@@ -21,7 +21,7 @@
 ## Установка в OpenCode V2
 
 Эта конфигурация запускает [пакет из npm](https://www.npmjs.com/package/sp-toolkit-mcp)
-версии `1.2.0`. Скачивать и собирать сервер вручную не нужно.
+версии `1.3.0`. Скачивать и собирать сервер вручную не нужно.
 
 **1. Настройте OpenCode.** Создайте `opencode.json` в своём проекте или
 добавьте только `sp` в существующий объект `mcp.servers`. Если установлены
@@ -38,7 +38,7 @@
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 120000 },
-        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.2.0"],
+        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.3.0"],
         "environment": {
           "SP_SYNC_URL": "https://sync.super-productivity.com",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -106,14 +106,14 @@ npm run build
 node dist/server.js --version
 ```
 
-**Из релиза** скачайте `sp-toolkit-mcp-1.2.0.tgz` и `SHA256SUMS` из одного
+**Из релиза** скачайте `sp-toolkit-mcp-1.3.0.tgz` и `SHA256SUMS` из одного
 доверенного выпуска в пустой каталог. Сверьте хеш пакета с хешем архива,
 независимо полученного из npm.
 Чтобы проверить только архив и установить его локально:
 
 ```sh
-grep '  sp-toolkit-mcp-1.2.0.tgz$' SHA256SUMS | sha256sum -c -
-npm install --ignore-scripts ./sp-toolkit-mcp-1.2.0.tgz
+grep '  sp-toolkit-mcp-1.3.0.tgz$' SHA256SUMS | sha256sum -c -
+npm install --ignore-scripts ./sp-toolkit-mcp-1.3.0.tgz
 ./node_modules/.bin/sp-toolkit-mcp --version
 ```
 
@@ -144,10 +144,10 @@ node "$bin" doctor                     # читает и проверяет жу
 
 ### Запуск напрямую из релиза
 
-Используйте готовый архив из [GitHub Releases](https://github.com/qaantemir/sp-toolkit-mcp/releases/tag/v1.2.0):
+Используйте готовый архив из [GitHub Releases](https://github.com/qaantemir/sp-toolkit-mcp/releases/tag/v1.3.0):
 
 ```json
-["npx", "--yes", "--ignore-scripts", "--package=https://github.com/qaantemir/sp-toolkit-mcp/releases/download/v1.2.0/sp-toolkit-mcp-1.2.0.tgz", "--", "sp-toolkit-mcp"]
+["npx", "--yes", "--ignore-scripts", "--package=https://github.com/qaantemir/sp-toolkit-mcp/releases/download/v1.3.0/sp-toolkit-mcp-1.3.0.tgz", "--", "sp-toolkit-mcp"]
 ```
 
 Команда скачивает и запускает код без проверки отдельного файла SHA-256.

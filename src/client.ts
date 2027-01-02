@@ -867,7 +867,7 @@ export function connect(env: NodeJS.ProcessEnv) {
     const proof = outcome(expected);
     const sealed = await store.save(
       {
-        intent: { name, input: intent.input },
+        intent: { name, input: intent.input, ...(intent.batch && {batch:intent.batch}) },
         body,
         root,
         prepared: queued,
@@ -899,7 +899,7 @@ export function connect(env: NodeJS.ProcessEnv) {
   async function settle(sealed:string, stop:boolean, next:Cursor, op:SuperSyncServerOperation['op']) {
     try {
       if (stop) await store!.confirmStop(sealed);
-      else requireValid(store!.confirmed(sealed),'OUTBOX');
+      else requireValid(await store!.accept(sealed,op.entityId!,op.id),'OUTBOX');
     } catch (error) {
       if (!(error instanceof Error) || !['OUTBOX','CONFIG'].includes(error.message)) throw error;
       // The receipt is proven even if a different process already replaced the head.
@@ -1059,6 +1059,7 @@ export function connect(env: NodeJS.ProcessEnv) {
     return {
       id: op.id,
       legacy,
+      batch: intent.batch,
       entityId: op.entityId,
       seq: request.lastKnownServerSeq,
       name: intent.name,
@@ -1210,6 +1211,8 @@ export function connect(env: NodeJS.ProcessEnv) {
     };
   }
   return Object.assign(pull, {
+    startBatch: store?.startBatch,
+    loadBatch: store?.loadBatch,
     checkpointStatus: () => checkpointStatus,
     allowsTool: (name: string) => profile.has(name),
     send,

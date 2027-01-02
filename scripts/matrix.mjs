@@ -84,7 +84,7 @@ const intro = ru ? `# Готовность ${names.length} инструмент�
 
 [English](../en/tool-matrix.md) · [Документация](README.md)
 
-**Каталог 1.2.0.** Имена и права относятся к текущему полному профилю.
+**Каталог 1.3.0.** Имена и права относятся к текущему полному профилю.
 В [1.2.0](release/notes-1.2.0.md) архивирование, восстановление, завершение и
 повторное открытие доступны для непустых проектов. См. [проверки RC и выпуска](implementation-progress.md).
 Результаты по отдельным инструментам ниже накоплены за несколько версий;
@@ -123,7 +123,7 @@ RO — по умолчанию, RW — read-write, D — отдельное ра
 
 [Русский](../ru/tool-matrix.md) · [Documentation](README.md)
 
-**1.2.0 catalog.** Names and permissions describe the current full profile.
+**1.3.0 catalog.** Names and permissions describe the current full profile.
 [1.2.0](release/notes-1.2.0.md) supports archiving, restoring, completing and
 reopening populated projects. See [RC and release checks](implementation-progress.md).
 Per-tool results below span multiple versions; PASS does not imply a new

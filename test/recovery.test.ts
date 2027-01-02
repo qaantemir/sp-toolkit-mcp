@@ -1248,6 +1248,194 @@ test('task batches confirm each item in request order and delete only their own 
   expect(cold.state.project).toEqual(base.state.project);
 });
 
+test('batch tree copy binds child edits to confirmed IDs and preserves order on replay', async ({onTestFinished}) => {
+  const {env,posts} = await journal(onTestFinished);
+  const writer = connect(env);
+  let current = await writer();
+  const projectId = 'INBOX_PROJECT';
+  const command = async (name: keyof typeof commands, input: object) => {
+    const r = await execute(writer,current,name,{expectedSeq:current.seq,...input},false);
+    current = r.next;
+    return String(r.data.id);
+  };
+  const parentId = await command('create_task',{projectId,title:'Template'});
+  const id = await command('create_subtask',{parentId,title:'First'});
+  await command('create_subtask',{parentId,title:'Second'});
+  const tagId = current.state.task.entities.t.tagIds[0];
+  await command('add_tag_to_task',{id,tagId});
+  const edit = await runFlow(writer,current,'batch_update_tasks',{expectedSeq:current.seq,
+    items:[{id,notes:'Keep',timeEstimate:60000,priority:2}]},false);
+  current = edit.next;
+  const target = await command('create_project',{title:'Destination'});
+  const input = {batchId:randomUUID(),expectedSeq:current.seq,items:[{sourceId:parentId,projectId:target,includeSubtasks:true,copyTags:true}]};
+  const count = posts.length;
+  await expect(runFlow(writer,current,'batch_create_tasks',{expectedSeq:current.seq,items:input.items},false))
+    .rejects.toThrow('INVALID_PARAMS');
+  const preview = await runFlow(writer,current,'batch_create_tasks',{...input,dryRun:true},false);
+  expect(preview.data).toMatchObject({count:5});
+  expect(posts).toHaveLength(count);
+  const copy = await runFlow(writer,current,'batch_create_tasks',input,false);
+  current = copy.next;
+  await expect(runFlow(writer,current,'batch_create_tasks',input,false)).rejects.toThrow('CONFLICT');
+  const root = current.state.project.entities[target].taskIds![0];
+  const children = current.state.task.entities[root].subTaskIds!;
+  expect(children.map(k=>current.state.task.entities[k].title)).toEqual(['First','Second']);
+  expect(current.state.task.entities[children[0]]).toMatchObject({parentId:root,notes:'Keep',timeEstimate:60000,tagIds:[tagId],timeSpent:0});
+  expect(current.state.task.entities[root].timeEstimate).toBe(60000);
+  const limited = connect({...env,SP_TOOL_PROFILE:'custom',SP_TOOL_GROUPS:'tasks'});
+  await expect(runFlow(limited,await limited(),'batch_create_tasks',{...input,expectedSeq:current.seq},false))
+    .rejects.toThrow('FORBIDDEN');
+  for (const reopen of [false,true]) {
+    const r = await runFlow(writer,current,'batch_complete_tasks',{expectedSeq:current.seq,
+      items:[{id:root}],includeSubtasks:true,reopen},false);
+    current = r.next;
+    for (const k of [root,...children]) expect(current.state.task.entities[k].isDone).toBe(!reopen);
+  }
+  const cold = (await connect(env)()).state;
+  expect(cold.task.entities[root]).toMatchObject({subTaskIds:children,timeEstimate:60000,isDone:false});
+  expect(cold.task.entities[children[0]]).toMatchObject({parentId:root,notes:'Keep',timeEstimate:60000,tagIds:[tagId],isDone:false});
+});
+
+test('batch copy reconciles a lost tag ACK without creating a second copy', async ({onTestFinished}) => {
+  const {env,posts,rows,fault,box} = await journal(onTestFinished);
+  const writer = connect(env);
+  const base = await writer();
+  const projectId = 'INBOX_PROJECT';
+  const input = {batchId:randomUUID(),expectedSeq:base.seq,items:[{projectId,sourceId:'t',copyTags:true},{projectId,title:'Tail'}]};
+  fault.beforeAck = () => { if (posts.length === 2) fault.loseReply = true; };
+  const r = await runFlow(writer,base,'batch_create_tasks',input,false);
+  const id = rows[1].op.entityId!;
+  expect(r.data).toMatchObject({status:'partial',results:[{id,status:'confirmed'}],failedIndex:1,unattempted:1});
+  expect(posts).toHaveLength(2);
+  fault.offline = fault.loseReply = false;
+  const retry = connect(env);
+  const view = await retry();
+  const resume = {...input,expectedSeq:view.seq};
+  await expect(runFlow(retry,view,'batch_create_tasks',{...resume,items:[{projectId,title:'Other'}]},false))
+    .rejects.toThrow('CONFLICT');
+  const {next,data} = await runFlow(retry,view,'batch_create_tasks',resume,false);
+  expect(data).toMatchObject({batchId:input.batchId,status:'confirmed',
+    steps:[{itemIndex:0,action:'create_task'},{itemIndex:0,action:'add_tag_to_task'},{itemIndex:1,action:'create_task'}],
+    results:[{id},{id,operationId:rows[2].op.id},{id:rows[3].op.entityId}]});
+  expect(await box.load()).toBeUndefined();
+  expect(next.state.task.entities[id].tagIds).toEqual(base.state.task.entities.t.tagIds);
+  expect(next.state.project.entities[projectId].taskIds).toEqual([rows[3].op.entityId,id,'t']);
+  await expect(runFlow(retry,next,'batch_create_tasks',input,false)).rejects.toThrow('CONFLICT');
+  const again = connect(env);
+  expect((await runFlow(again,await again(),'batch_create_tasks',{...input,expectedSeq:next.seq},false)).data).toEqual(data);
+  expect(posts).toHaveLength(3);
+});
+
+test('a resumed child edit uses the already confirmed root and child IDs', async ({onTestFinished})=>{
+  const {env,posts,fault,rows} = await journal(onTestFinished);
+  const writer = connect(env);
+  const projectId = 'INBOX_PROJECT';
+  const root = await execute(writer,await writer(),'create_task',{projectId,title:'Template',expectedSeq:1},false);
+  const child = await execute(writer,root.next,'create_subtask',{parentId:root.data.id,title:'Child',expectedSeq:2},false);
+  const source = await execute(writer,child.next,'update_task',{id:child.data.id,notes:'Retained',expectedSeq:3},false);
+  const args = {batchId:randomUUID(),items:[{sourceId:root.data.id,projectId,includeSubtasks:true}]};
+  fault.beforeAck = ()=>{ if (posts.length===5) fault.loseReply=true; };
+  const partial = await runFlow(writer,source.next,'batch_create_tasks',{...args,expectedSeq:4},false);
+  expect(partial.data).toMatchObject({status:'partial',failedIndex:1,unattempted:1});
+  fault.offline=fault.loseReply=false;
+  const restart = connect(env);
+  const {next} = await runFlow(restart,await restart(),'batch_create_tasks',{...args,expectedSeq:6},false);
+  const parentId = rows[4].op.entityId!;
+  const id = rows[5].op.entityId!;
+  expect(next.state.task.entities[parentId].subTaskIds).toEqual([id]);
+  expect(next.state.task.entities[id]).toMatchObject({parentId,notes:'Retained'});
+  expect(posts).toHaveLength(6);
+});
+
+test('a lost first create resumes with its original ID, even across a separate sync_push', async ({onTestFinished})=>{
+  const {env,posts,rows,fault} = await journal(onTestFinished);
+  const writer = connect(env);
+  const input = {batchId:randomUUID(),expectedSeq:1,items:['First','Second'].map(title=>({title,projectId:'INBOX_PROJECT'}))};
+  fault.loseReply=true;
+  const partial = await runFlow(writer,await writer(),'batch_create_tasks',input,false);
+  expect(partial.data).toMatchObject({status:'partial',failedIndex:0,results:[],unattempted:1,
+    steps:[{itemIndex:0,status:'unconfirmed'},{itemIndex:1,status:'unattempted'}]});
+  fault.offline=fault.loseReply=false;
+  const recovery = connect(env);
+  await runFlow(recovery,await recovery(),'sync_push',{operationId:rows[1].op.id},false);
+  const retry = connect(env);
+  const r = await runFlow(retry,await retry(),'batch_create_tasks',{...input,expectedSeq:2},false);
+  expect(r.data).toMatchObject({status:'confirmed',results:[{id:rows[1].op.entityId},{id:rows[2].op.entityId}]});
+  expect(posts).toHaveLength(2);
+});
+
+test('a resumed batch stops after an unrelated journal change', async ({onTestFinished})=>{
+  const {env,posts,rows,fault} = await journal(onTestFinished);
+  const writer = connect(env);
+  const input = {batchId:randomUUID(),expectedSeq:1,items:['First','Second'].map(title=>({title,projectId:'INBOX_PROJECT'}))};
+  fault.loseReply=true;
+  await runFlow(writer,await writer(),'batch_create_tasks',input,false);
+  fault.offline=fault.loseReply=false;
+  const recovery = connect(env);
+  const {next} = await runFlow(recovery,await recovery(),'sync_push',{operationId:rows[1].op.id},false);
+  const other = await execute(recovery,next,'update_task',{id:'t',title:'Unrelated',expectedSeq:2},false);
+  await expect(runFlow(recovery,other.next,'batch_create_tasks',{...input,expectedSeq:3},false)).rejects.toThrow('CONFLICT');
+  expect(posts).toHaveLength(2);
+});
+
+test('batch plans, tags and moves use the underlying profile and validate all steps before sending', async ({onTestFinished}) => {
+  const {env,posts,snapshot} = await journal(onTestFinished);
+  const initial = schema.parse(fixture());
+  initial.tag.ids.push('TODAY');
+  initial.tag.entities.TODAY = {id:'TODAY',title:'Today',taskIds:[]};
+  await snapshot(initial);
+  const writer = connect(env);
+  const start = await writer();
+  const projectId = 'INBOX_PROJECT';
+  const project = await execute(writer,start,'create_project',{expectedSeq:start.seq,title:'Target'},false);
+  const base = (await runFlow(writer,project.next,'batch_create_tasks',{expectedSeq:project.next.seq,
+    items:['A','B','C'].map(title=>({projectId,title}))},false)).next;
+  const [a,b,c] = base.state.project.entities[projectId].taskIds!;
+  const tagId = base.state.task.entities.t.tagIds[0];
+  const items = [{id:a,targetProjectId:project.data.id},{id:b,addTagId:tagId},{id:c,date:'2099-12-01'}];
+  const restricted = connect({...env,SP_TOOL_PROFILE:'custom',SP_TOOL_GROUPS:'tasks'});
+  const count = posts.length;
+  for (const dryRun of [false,true]) await expect(runFlow(restricted,base,'batch_update_tasks',
+    {expectedSeq:base.seq,items,dryRun},false)).rejects.toThrow('FORBIDDEN');
+  await expect(runFlow(writer,base,'batch_create_tasks',{expectedSeq:base.seq,
+    items:Array(11).fill({projectId,sourceId:'t',copyTags:true})},false)).rejects.toThrow('RESULT_LIMIT');
+  expect(posts).toHaveLength(count);
+  const r = await runFlow(writer,base,'batch_update_tasks',{expectedSeq:base.seq,items},false);
+  expect(r.data).toMatchObject({status:'confirmed'});
+  const cold = await connect(env)();
+  expect(cold.state.task.entities[a].projectId).toBe(project.data.id);
+  expect(cold.state.tag.entities[tagId].taskIds).toContain(b);
+  expect(cold.state.planner).toMatchObject({days:{'2099-12-01':[c]}});
+  const removed = await runFlow(writer,r.next,'batch_update_tasks',{expectedSeq:cold.seq,
+    items:[{id:b,removeTagId:tagId}]},false);
+  expect(removed.next.state.tag.entities[tagId].taskIds).not.toContain(b);
+});
+
+test('bulk archive confirms one operation and replays all roots without shared writer access', async ({onTestFinished}) => {
+  const {env,posts} = await journal(onTestFinished);
+  const writer = connect({...env,SP_EXCLUSIVE_WRITER:'true'});
+  const start = await writer();
+  const projectId = 'INBOX_PROJECT';
+  const created = await runFlow(writer,start,'batch_create_tasks',{expectedSeq:start.seq,
+    items:['A','B'].map(title=>({projectId,title}))},false);
+  const [a,b] = created.next.state.project.entities[projectId].taskIds!;
+  const {next:base} = await runFlow(writer,created.next,'batch_complete_tasks',
+    {expectedSeq:created.next.seq,items:[{id:a},{id:b}]},false);
+  const args = {expectedSeq:base.seq,id:a,additionalIds:[b]};
+  const shared = connect(env);
+  const view = await shared();
+  const preview = await execute(shared,view,'archive_task',{...args,dryRun:true},true);
+  expect(preview.data).toMatchObject({affectedIds:[a,b],sessionDays:[],timeSpent:0});
+  await expect(execute(shared,view,'archive_task',args,true)).rejects.toThrow('EXCLUSIVE_REQUIRED');
+  await execute(writer,base,'archive_task',args,true);
+  expect(posts).toHaveLength(5);
+  const cold = await shared();
+  for (const id of [a,b]) {
+    expect(cold.state.task.entities[id]).toBeUndefined();
+    expect(cold.state.archiveYoung!.task.entities[id].isDone).toBe(true);
+  }
+});
+
 test('batch preflight rejects a bad second item before sending the valid first one', async ({ onTestFinished }) => {
   const { env, posts, box } = await journal(onTestFinished);
   const writer = connect(env);

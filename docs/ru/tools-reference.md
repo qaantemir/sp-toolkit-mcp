@@ -1094,9 +1094,9 @@ read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740
 
 ## archive_task
 
-Архивировать завершённое дерево и исторические сессии всех контекстов. Сначала выполните dryRun, покажите план и остановитесь. Дождитесь нового сообщения пользователя с явным одобрением именно этого плана. Подтвердите точный список sessionDays. Кроме dryRun требуется SP_EXCLUSIVE_WRITER.
+Архивировать завершённое дерево, до 19 дополнительных завершённых корней (additionalIds) и исторические сессии всех контекстов. Сначала выполните dryRun, покажите план и остановитесь. Дождитесь нового сообщения пользователя с явным одобрением именно этого плана. Подтвердите точный список sessionDays. Кроме dryRun требуется SP_EXCLUSIVE_WRITER.
 
-read-write + SP_ALLOW_DESTRUCTIVE_OPERATIONS=true · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `id`*: `string minLength=1, maxLength=255`; `dryRun`: `boolean`; `confirmationId`: `uuid`; `sessionDays`: `array<{contextType: "PROJECT" | "TAG"; id: string minLength=1, maxLength=255; date: date}> maxItems=500`
+read-write + SP_ALLOW_DESTRUCTIVE_OPERATIONS=true · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `id`*: `string minLength=1, maxLength=255`; `dryRun`: `boolean`; `confirmationId`: `uuid`; `additionalIds`: `array<string minLength=1, maxLength=255> minItems=1, maxItems=19`; `sessionDays`: `array<{contextType: "PROJECT" | "TAG"; id: string minLength=1, maxLength=255; date: date}> maxItems=500`
 
 `{"id":"t","expectedSeq":6}`
 
@@ -1254,25 +1254,25 @@ read-write + SP_ALLOW_DESTRUCTIVE_OPERATIONS=true · `sessionId`*: `uuid`; `expe
 
 ## batch_create_tasks
 
-Последовательно создать до 20 задач проекта. Неатомарно.
+Создать задачи или скопировать sourceId в projectId, при необходимости с подзадачами и обычными тегами. До 20 записей с учётом правок подзадач и тегов. Неатомарно.
 
-read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{projectId: string minLength=1, maxLength=255; title: string minLength=1, maxLength=500}> minItems=1, maxItems=20`; `dryRun`: `boolean default=false`
+read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{projectId: string minLength=1, maxLength=255; title: string minLength=1, maxLength=500} | {sourceId: string minLength=1, maxLength=255; projectId: string minLength=1, maxLength=255; title?: string minLength=1, maxLength=500; includeSubtasks?: boolean; copyTags?: boolean}> minItems=1, maxItems=20`; `batchId`: `uuid`; `dryRun`: `boolean default=false`
 
 `{"expectedSeq":1,"items":[{"projectId":"INBOX_PROJECT","title":"Task"}]}`
 
 ## batch_update_tasks
 
-Переименовать до 20 разных задач без подзадач. Неатомарно.
+Изменить поля листьев, перенести деревья, назначить или снять тег либо запланировать на будущую дату. По одной операции на задачу, до 20 задач. Неатомарно.
 
-read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{id: string minLength=1, maxLength=255; title: string minLength=1, maxLength=500}> minItems=1, maxItems=20`; `dryRun`: `boolean default=false`
+read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{id: string minLength=1, maxLength=255; title?: string minLength=1, maxLength=500; priority?: 1 | 2 | 3 | null; notes?: string maxLength=8192; timeEstimate?: integer minimum=0, maximum=9007199254740991} | {id: string minLength=1, maxLength=255; targetProjectId: string minLength=1, maxLength=255} | {id: string minLength=1, maxLength=255; addTagId: string minLength=1, maxLength=255} | {id: string minLength=1, maxLength=255; removeTagId: string minLength=1, maxLength=255} | {id: string minLength=1, maxLength=255; date: date}> minItems=1, maxItems=20`; `batchId`: `uuid`; `dryRun`: `boolean default=false`
 
 `{"expectedSeq":2,"items":[{"id":"t","title":"Edited"}]}`
 
 ## batch_complete_tasks
 
-Завершить до 20 разных открытых задач без подзадач. Неатомарно.
+Завершить или повторно открыть задачи. Для целых деревьев задайте includeSubtasks. До 20 изменений статуса. Неатомарно.
 
-read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{id: string minLength=1, maxLength=255}> minItems=1, maxItems=20`; `dryRun`: `boolean default=false`
+read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `items`*: `array<{id: string minLength=1, maxLength=255}> minItems=1, maxItems=20`; `batchId`: `uuid`; `includeSubtasks`: `boolean`; `reopen`: `boolean`; `dryRun`: `boolean default=false`
 
 `{"expectedSeq":3,"items":[{"id":"t"}]}`
 

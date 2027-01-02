@@ -33,6 +33,17 @@ function initial() {
   });
 }
 
+test('nesting keeps regular tags and rolls the estimate into the parent', () => {
+  const s = initial();
+  s.tag = group({id:'tag',title:'Keep',taskIds:['child']});
+  Object.assign(s.task.entities.child,{tagIds:['tag'],timeEstimate:60000});
+  const op = convertToSubTask(s,'child','parent');
+  const next = apply(s,op,op.payload);
+  expect(next.task.entities.parent.timeEstimate).toBe(60000);
+  expect(next.task.entities.child).toMatchObject({parentId:'parent',tagIds:['tag'],timeEstimate:60000});
+  expect(next.tag.entities.tag.taskIds).toEqual(['child']);
+});
+
 test('create a first subtask using existing add replay', () => {
   const s = initial();
   const op = createSubtask(s, 'parent', 'New', 'new', 100);
