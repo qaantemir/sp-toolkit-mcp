@@ -345,16 +345,16 @@ export const commands = {
   ),
   set_project_hidden: command('Hide or show an active project in the menu without archiving it.',
     {...target,hidden:z.boolean()},(s,p)=>projects.setProjectHidden(s,p.id,p.hidden)),
-  archive_project: command('Archive an isolated empty project.', target, (s, p) =>
+  archive_project: command('Archive a project without moving or completing its tasks.', target, (s, p) =>
     projects.archiveProject(s, p.id),
   ),
-  unarchive_project: command('Restore an isolated archived project.', target, (s, p) =>
+  unarchive_project: command('Restore an archived project that was not completed.', target, (s, p) =>
     projects.unarchiveProject(s, p.id),
   ),
-  complete_project: command('Complete and archive an isolated project.', target, (s, p) =>
+  complete_project: command('Complete and archive a project with no unfinished tasks.', target, (s, p) =>
     projects.completeProject(s, p.id, Date.now()),
   ),
-  reopen_project: command('Reopen an isolated completed project.', target, (s, p) =>
+  reopen_project: command('Reopen a completed project without changing task status.', target, (s, p) =>
     projects.reopenProject(s, p.id),
   ),
   delete_project: command(

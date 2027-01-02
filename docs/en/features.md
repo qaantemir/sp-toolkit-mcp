@@ -46,6 +46,16 @@ scenarios](e2e-acceptance-matrix.md) · [check journal][progress].
 
 ## Tasks, lists and planning
 
+In 1.2 the unfinished-task check runs before submission and does not lock
+other devices. A task added concurrently with project completion may remain
+open in the completed project. On `APPLIED_REFRESH`, refresh the project and
+both task lists instead of repeating the confirmed operation. Use
+`reopen_project` if necessary. Local SuperSync tests covered both orders of
+ordinary task creation and project archival or completion. For this adjacent
+pair MCP checks the same project and common journal prefix, and compares both
+orders to confirm its own write. This does not cover arbitrary chains of
+concurrent changes.
+
 |Feature and tools|Status|What is confirmed and where the boundary lies|
 |---|---|---|
 |`task`, `project`, `tag`: `list_tasks`, `list_projects`, `list_tags`|IMPLEMENTED AND VERIFIED|[Web][web] compared fixture IDs, entity order and titles with `list_*`. This does not cover sidebar order or every filter.|
@@ -59,7 +69,8 @@ scenarios](e2e-acceptance-matrix.md) · [check journal][progress].
 |`delete_task`: leaf and `dryRun`|IMPLEMENTED AND VERIFIED|[Previous cycles][domains] and [laboratory][lab]: single `deleteTask`, preview with `affectedIds` and time. Removal requires an exact title and separate permission. Scheduling, deadlines, tags, non-empty notes and attachments, recurrences, and tracker links are excluded. Time is deleted together with the task.|
 |`delete_task`: tree and concurrency|PARTIAL|[Command][commands] requires ordered pairs of ID/title for all children (up to 100). A single [`deleteTasks`][delete-many] declares `entityIds` for root and children. `--editing --web` seq 635 and `--archive-tree --web` seq 686 confirmed deletion. For a leaf and tree [race with a new child](security.md#deletion-race) remains a critical concurrency constraint.|
 |`batch_create_tasks`, `batch_update_tasks`, `batch_complete_tasks`, `batch_delete_tasks`|IMPLEMENTED AND VERIFIED|[Two entries and dry-run][domains]; [second POST of three failed][lab], retry, replay by original ID, third not sent. Limit 20, update modifies only titles. Sequential operations without rollback: after `partial` check `results`, `failedIndex` and queue; remaining entries are held by the calling side.|
-|`create_project`, `update_project`, `archive_project`, `unarchive_project`, `complete_project`, `reopen_project`, `delete_project`|PARTIAL|[Projects](../../src/projects.ts): creation with backlog option, renaming except for Inbox. Status change is limited to empty isolated projects; completion also archives. Deletion requires standard settings and exact title; the command sends `projectDeleteWins`. Active sessions are deleted only upon confirmation of all dates via `sessionDates` ([`--workspace`][domains]). Formatting and cascade operations — in SP.|
+|`create_project`, `update_project`, `delete_project`|PARTIAL|[Projects](../../src/projects.ts): creation with backlog option, renaming except for Inbox. Deletion requires an empty isolated project, standard settings and exact title; the command sends `projectDeleteWins`. Active sessions are deleted only upon confirmation of all dates via `sessionDates` ([`--workspace`][domains]). Formatting and cascade operations — in SP.|
+|`archive_project`, `unarchive_project`, `complete_project`, `reopen_project`|PARTIAL|Starting with 1.2, archive and restore preserve task membership, backlog and notes. Completion also archives and requires all active-store tasks including children and backlog to be done at validation time. Reopen a completed project with `reopen_project`; its tasks stay done. No task cascade or server-side lock. Inbox excluded. In 1.1.0 these commands require empty isolated projects.|
 |`set_project_hidden` and renaming a non-empty project|IMPLEMENTED AND VERIFIED|Hiding and returning to the menu toggle the `isHiddenFromMenu` flag of a non-archived project, except Inbox. [Local Web](../../test/backlog.mjs) with two tasks confirmed both renaming and menu switching.|
 |`move_all_from_backlog`|IMPLEMENTED AND VERIFIED|[Local Web `--backlog`](../../test/backlog.mjs): move two tasks back to the main queue while preserving order. Requires exact match of the complete ordered list. [Incoming variants](research/backlog-transfer.md).|
 |`move_to_backlog`, `remove_from_backlog`, `reorder_backlog`|IMPLEMENTED AND VERIFIED|[Membership](../../test/planning.test.ts), `--collections`: an open standalone task moves between lists without changing the project. A backlog must be enabled for entry. [Web and cloud `--backlog`][progress]: two orders of two tasks, [position](../../src/backlog.ts) after `afterTaskId` or at the beginning (`null`). These checks do not cover manual incoming moves and full list moves.|

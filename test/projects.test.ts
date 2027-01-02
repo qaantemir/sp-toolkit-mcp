@@ -26,6 +26,49 @@ function replay(s: State, op: Change) {
 }
 const created = replay(initial, createProject(initial, 'Fresh', id));
 
+test('project status preserves main, children, backlog, notes, time and both archives', () => {
+  const s = structuredClone(created);
+  const inbox = s.project.entities.INBOX_PROJECT;
+  Object.assign(s.project.entities[id], { taskIds: ['t'], backlogTaskIds: ['b'], noteIds: ['n'], isEnableBacklog: true });
+  Object.assign(inbox, { taskIds: [], backlogTaskIds: [], noteIds: [] });
+  s.note!.entities.n.projectId = id;
+  const { t, b } = s.task.entities;
+  t.projectId = b.projectId = id;
+  s.task.ids.push('child');
+  s.task.entities.child = { ...structuredClone(t), id: 'child', parentId: 't', tagIds: [], dueDay: undefined };
+  t.subTaskIds = ['child'];
+  s.section = { ids: ['focus'], entities: {
+    focus: { id: 'focus', contextId: id, contextType: 'PROJECT', title: 'Focus', taskIds: ['t'] },
+  } };
+  s.taskRepeatCfg!.entities.r.projectId = id;
+  t.repeatCfgId = 'r';
+  t.deadlineWithTime = 4070908800000;
+  t.deadlineRemindAt = 4070908200000;
+  s.timeTracking = { project: { [id]: { '2026-03-01': { s: 1000, e: 2250, b: 0, bt: 0 } } }, tag: {} };
+  s.archiveYoung!.task.entities.a.projectId = id;
+  s.archiveOld!.task.ids.push('old');
+  s.archiveOld!.task.entities.old = { ...s.archiveYoung!.task.entities.a, id: 'old' };
+  validate(s);
+  const before = structuredClone(s);
+  const archived = replay(s, archiveProject(s, id));
+  const expected = structuredClone(before);
+  expected.project.entities[id].isArchived = true;
+  expect(archived).toEqual(expected);
+  expect(replay(archived, unarchiveProject(archived, id))).toEqual(before);
+  expect(() => deleteProject(s, id, 'Fresh')).toThrow('FORBIDDEN');
+  expect(() => deleteProject(s, id, 'Fresh', ['2026-03-01'])).toThrow('UNSUPPORTED');
+  for (const k of ['t', 'b', 'child']) {
+    expect(() => completeProject(s, id, 123)).toThrow('UNSUPPORTED');
+    s.task.entities[k].isDone = true;
+  }
+  const completed = structuredClone(s);
+  const done = replay(s, completeProject(s, id, 123));
+  const expectedDone = structuredClone(completed);
+  Object.assign(expectedDone.project.entities[id], { isDone: true, isArchived: true, doneOn: 123 });
+  expect(done).toEqual(expectedDone);
+  expect(replay(done, reopenProject(done, id))).toEqual(completed);
+});
+
 test('rename and menu visibility preserve contents of a populated project',()=>{
   const s=structuredClone(created);
   const n=s.note!.entities.n;

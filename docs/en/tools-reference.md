@@ -852,7 +852,7 @@ read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740
 
 ## archive_project
 
-Archive an isolated empty project.
+Archive a project without moving or completing its tasks.
 
 read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `id`*: `string minLength=1, maxLength=255`
 
@@ -860,7 +860,7 @@ read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740
 
 ## unarchive_project
 
-Restore an isolated archived project.
+Restore an archived project that was not completed.
 
 read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `id`*: `string minLength=1, maxLength=255`
 
@@ -868,7 +868,7 @@ read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740
 
 ## complete_project
 
-Complete and archive an isolated project.
+Complete and archive a project with no unfinished tasks.
 
 read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `id`*: `string minLength=1, maxLength=255`
 
@@ -876,7 +876,7 @@ read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740
 
 ## reopen_project
 
-Reopen an isolated completed project.
+Reopen a completed project without changing task status.
 
 read-write · `expectedSeq`*: `integer exclusiveMinimum=0, maximum=9007199254740991`; `id`*: `string minLength=1, maxLength=255`
 

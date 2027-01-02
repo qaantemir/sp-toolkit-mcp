@@ -20,7 +20,7 @@ with or supported by the Super Productivity team.
 ## Install in OpenCode V2
 
 This configuration runs the [published npm package](https://www.npmjs.com/package/sp-toolkit-mcp)
-at version `1.0.1`. No manual download or build is required.
+at version `1.2.0`. No manual download or build is required.
 
 **1. Configure OpenCode.** Create `opencode.json` in your project or add
 only `sp` to the existing `mcp.servers` object. With [Node.js and npm](#requirements)
@@ -36,7 +36,7 @@ installed, OpenCode runs `npx` to download and start the server automatically.
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 120000 },
-        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.0.1"],
+        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.2.0"],
         "environment": {
           "SP_SYNC_URL": "https://sync.super-productivity.com",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -103,13 +103,13 @@ npm run build
 node dist/server.js --version
 ```
 
-**From a release**, download `sp-toolkit-mcp-1.0.1.tgz` and `SHA256SUMS` from
+**From a release**, download `sp-toolkit-mcp-1.2.0.tgz` and `SHA256SUMS` from
 the same trusted release into a new directory. Compare the digest with the
 independently obtained npm tarball, then verify the archive and install locally:
 
 ```sh
-grep '  sp-toolkit-mcp-1.0.1.tgz$' SHA256SUMS | sha256sum -c -
-npm install --ignore-scripts ./sp-toolkit-mcp-1.0.1.tgz
+grep '  sp-toolkit-mcp-1.2.0.tgz$' SHA256SUMS | sha256sum -c -
+npm install --ignore-scripts ./sp-toolkit-mcp-1.2.0.tgz
 ./node_modules/.bin/sp-toolkit-mcp --version
 ```
 
@@ -140,10 +140,10 @@ stdio. Start the client with the variables above, request `tools/list`
 
 ### Launch directly from a release
 
-Use the compiled archive from [GitHub Releases](https://github.com/qaantemir/sp-toolkit-mcp/releases/tag/v1.0.1):
+Use the compiled archive from [GitHub Releases](https://github.com/qaantemir/sp-toolkit-mcp/releases/tag/v1.2.0):
 
 ```json
-["npx", "--yes", "--ignore-scripts", "--package=https://github.com/qaantemir/sp-toolkit-mcp/releases/download/v1.0.1/sp-toolkit-mcp-1.0.1.tgz", "--", "sp-toolkit-mcp"]
+["npx", "--yes", "--ignore-scripts", "--package=https://github.com/qaantemir/sp-toolkit-mcp/releases/download/v1.2.0/sp-toolkit-mcp-1.2.0.tgz", "--", "sp-toolkit-mcp"]
 ```
 
 This downloads and runs code, without verifying your separate SHA-256 file.

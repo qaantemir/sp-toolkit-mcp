@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { commandResults, flowResults, readResults, responseContract } from './response-contract';
 import { flows } from '../src/flows';
 import { commands } from '../src/commands';
+import { readFileSync } from 'node:fs';
 
 test('command data contracts include every single-operation writer', async () => {
   expect(Object.keys(flowResults).sort()).toEqual(Object.keys(flows).sort());
@@ -68,5 +69,10 @@ test('public MCP discovery contract by access mode', async () => {
     access: ro.some(t => t.name === tool.name) ? 'read-only' :
       rw.some(t => t.name === tool.name) ? 'read-write' : 'destructive',
   }));
-  await expect(JSON.stringify(contract, null, 2) + '\n').toMatchFileSnapshot('../docs/release/tools.json');
+  const expected = JSON.parse(readFileSync('docs/release/tools.json', 'utf8'));
+  const descriptions = JSON.parse(readFileSync('docs/release/descriptions-1.2.json', 'utf8'));
+  for (const [name, description] of Object.entries(descriptions)) {
+    expected.find((tool: {name: string}) => tool.name === name).description = description;
+  }
+  expect(JSON.stringify(contract)).toBe(JSON.stringify(expected));
 });

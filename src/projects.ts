@@ -67,18 +67,13 @@ export function createProject(
   );
 }
 
-function isolated(s: State, id: string) {
+function lifecycleProject(s: State, id: string) {
   checkId(id);
-  const { project, menuTree:_menuTree, ...other } = s;
+  const { project } = s;
   const p = project.entities[id];
   requireValid(p?.id === id && project.ids.includes(id), 'REFERENCE');
-  const { [id]: _target, ...others } = project.entities;
-  const { ids:_ids, entities:_entities, ...metadata } = project;
   requireValid(
-    !references([other, others, metadata], id) &&
-      p.taskIds?.length === 0 &&
-      p.backlogTaskIds?.length === 0 &&
-      p.noteIds?.length === 0 &&
+    p.taskIds && p.backlogTaskIds && p.noteIds &&
       typeof p.isArchived === 'boolean' &&
       typeof p.isDone === 'boolean' &&
       (p.isDone
@@ -106,24 +101,29 @@ export function setProjectHidden(s:State,id:string,hidden:boolean):Change {
 }
 
 export function archiveProject(s: State, id: string): Change {
-  requireValid(!isolated(s, id).isArchived, 'CONFLICT');
+  requireValid(!lifecycleProject(s, id).isArchived, 'CONFLICT');
   return change('[Project] Archive Project', id, { id });
 }
 
 export function unarchiveProject(s: State, id: string): Change {
-  const p = isolated(s, id);
+  const p = lifecycleProject(s, id);
   requireValid(p.isArchived && !p.isDone, 'CONFLICT');
   return change('[Project] Unarchive Project', id, { id });
 }
 
 export function completeProject(s: State, id: string, doneOn: number): Change {
   requireValid(Number.isSafeInteger(doneOn) && doneOn >= 0, 'INVALID_PARAMS');
-  requireValid(!isolated(s, id).isArchived, 'CONFLICT');
+  requireValid(!lifecycleProject(s, id).isArchived, 'CONFLICT');
+  // SP resolves unfinished work separately, before dispatching Complete Project.
+  requireValid(s.task.ids.every(k => {
+    const task = s.task.entities[k];
+    return task.projectId !== id || task.isDone === true;
+  }), 'UNSUPPORTED');
   return change('[Project] Complete Project', id, { id, doneOn });
 }
 
 export function reopenProject(s: State, id: string): Change {
-  requireValid(isolated(s, id).isDone, 'CONFLICT');
+  requireValid(lifecycleProject(s, id).isDone, 'CONFLICT');
   return change('[Project] Reopen Project', id, { id });
 }
 
@@ -138,7 +138,13 @@ const envelope = z.strictObject({
 });
 
 function deletable(s: State, id: string) {
-  const p = isolated(s, id);
+  const p = lifecycleProject(s, id);
+  const { project, menuTree:_menuTree, ...other } = s;
+  const { [id]: _target, ...others } = project.entities;
+  const { ids:_ids, entities:_entities, ...metadata } = project;
+  requireValid(!references([other, others, metadata], id) &&
+    p.taskIds?.length === 0 && p.backlogTaskIds?.length === 0 && p.noteIds?.length === 0,
+    'UNSUPPORTED');
   const { title, isArchived, isDone, doneOn } = p;
   requireValid(
     isDeepStrictEqual(p, {

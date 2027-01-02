@@ -260,6 +260,45 @@ describe.runIf(process.env.RUN_SP_LAB === '1')('self-hosted encrypted journal', 
         }
       });
 
+    test.for(['archive_project', 'complete_project'] as const)('project race: %s', {timeout:30000}, async (name, {onTestFinished}) => {
+      const dir = mkdtempSync(join(tmpdir(), 'sp-project-race-'));
+      onTestFinished(() => rmSync(dir, {recursive:true, force:true}));
+      for (const taskFirst of [true, false]) {
+      const config = {
+        SP_STATE_DIR:dir, SP_SYNC_URL:url, SP_SYNC_TOKEN:(await seededAccount()).token,
+        SP_ENCRYPTION_PASSWORD:password, SP_CLIENT_ID:randomUUID(), SP_MODE:'read-write',
+      };
+      const writer = connect(config);
+      const peer = connect({...config, SP_CLIENT_ID:randomUUID()});
+      const start = await writer();
+      const {next: base, data} = await execute(writer, start, 'create_project',
+        {title:randomUUID(), expectedSeq:start.seq}, false);
+      const id = data.id!;
+      const peerBase = await peer();
+      const title = randomUUID();
+      const add = () => execute(peer, peerBase, 'create_task', {title, projectId:id, expectedSeq:base.seq}, false);
+      const change = () => execute(writer, base, name, {id, expectedSeq:base.seq}, false);
+      const [first, second] = taskFirst ? [add, change] : [change, add];
+      await first();
+      const cache = {...config, SP_CLIENT_ID:randomUUID(), SP_CHECKPOINT_DIR:mkdtempSync(join(dir,'cache-'))};
+      await connect(cache)();
+      await expect(second()).rejects.toThrow('APPLIED_REFRESH');
+      const cold = await connect(config)();
+      expect(cold.seq).toBe(base.seq + 2);
+      const p = cold.state.project.entities[id];
+      expect(p).toMatchObject({isArchived:true, isDone:name === 'complete_project'});
+      expect(p.taskIds).toHaveLength(1);
+      expect(cold.state.task.entities[p.taskIds![0]]).toMatchObject({title, projectId:id, isDone:false});
+      const restart = connect(cache);
+      const restored = await restart();
+      expect(restart.checkpointStatus()).toBe('restored');
+      expect(restored.state.project.entities[id]).toEqual(p);
+      expect(restored.clock).toEqual(cold.clock);
+      expect(await writer.pending()).toBeUndefined();
+      expect(await peer.pending()).toBeUndefined();
+      }
+    });
+
     test('concurrent tree membership, independent balances and delayed stop', {timeout:60000},async({onTestFinished})=>{
       const dir=mkdtempSync(join(tmpdir(),'sp-races-'));
       onTestFinished(()=>rmSync(dir,{recursive:true,force:true}));

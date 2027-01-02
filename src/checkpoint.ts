@@ -5,7 +5,8 @@ import { isAbsolute, join } from 'node:path';
 import { deserialize, serialize } from 'node:v8';
 
 const limit = 16 * 1024 * 1024;
-const version = Buffer.from('SPCK:1:engine1:schema4:');
+// A 1.1 cursor lacks the preceding project edit needed across a concurrent pair.
+const version = Buffer.from('SPCK:1:engine2:schema4:');
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 
 // Only a private local directory with trusted ancestors is supported.

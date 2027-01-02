@@ -1,4 +1,4 @@
-# Architecture and decision records · 1.1.0
+# Architecture and decision records · 1.2.0
 
 [Русский](../ru/architecture.md) · [Documentation](README.md)
 
@@ -25,7 +25,11 @@ and root/tip SHA-256 digests. Maps, sets and undefined survive. Bump the header 
 incompatible engine, schema or serialization changes. No key cache, environment,
 intent, timer or pending receipt is serialized.
 
-Format: `SPCK:1:engine1:schema4:`, random salt (16 bytes), random IV (12),
+In 1.2 the cursor retains the previous project status change or ordinary task
+insertion and its preceding clock. This allows checking an adjacent concurrent
+pair across restarts. A 1.1 cache lacks that evidence and requires full replay.
+
+Format: `SPCK:1:engine2:schema4:`, random salt (16 bytes), random IV (12),
 AES-256-GCM ciphertext, tag (16). Header through IV is AAD. Fixed scrypt
 (N=32768, r=8, p=3, 32 bytes) takes the JSON pair [password, token] and a salt
 prefixed by the format and SHA-256 hex of JSON [ops URL, token, client ID or empty].

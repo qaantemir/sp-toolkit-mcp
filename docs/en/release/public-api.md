@@ -22,6 +22,10 @@ Four files were frozen in `1.0.0-rc.1`. From the repository root run
 `sha256sum -c docs/release/api-1.0.sha256`. CI checks them without updating them. Changing the
 checksums requires a separate contract review.
 
+The 1.2 contract applies [four project descriptions](../../release/descriptions-1.2.json)
+to the frozen 1.0 index before comparing discovery. Only the supported project
+states expand; schemas, permission levels and annotations remain pinned.
+
 In beta, the owner approved only a change to the membership of `list_projects` in the [minimal
 profile](../tool-profiles.md). This existing query returns summaries of all projects,
 including archived projects, not just IDs found on tasks. Restart the server and refresh the
