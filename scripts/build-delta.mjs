@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { build } from 'esbuild';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 const catalog = readFileSync('docs/en/research/operation-catalog.md', 'utf8');
 const actions = [...catalog.matchAll(/^\|\[`([^`]+)`\]/gm)].map(m => m[1]);
@@ -10,6 +11,7 @@ const entities = [...new Set([...catalog.matchAll(/\|'([A-Z_]+)'\|/g)].map(m => 
 assert(actions.includes('[Task Shared] updateTask') && entities.includes('TASK'));
 
 // Instrument only this local bundle. Keep the original conditions and DELTA throws.
+using api = new API();
 await build({
   entryPoints: ['scripts/delta-probe.mjs'],
   outfile: 'dist/delta-probe.mjs',
@@ -21,7 +23,8 @@ await build({
       builder.onLoad({ filter: /\/src\/[^/]+\.ts$/ }, ({ path }) => {
         const source = readFileSync(path, 'utf8');
         if (!source.includes("'DELTA'")) return;
-        const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest);
+        using parsed = api.createSourceFile(path, source);
+        const file = parsed.sourceFile;
         const edits = [];
         function visit(node) {
           if (ts.isCallExpression(node) && ['requireValid', 'requireSlot'].includes(node.expression.getText(file))) {
@@ -32,7 +35,7 @@ await build({
               edits.push([code.getStart(file), code.end, `deltaSite('${site}', ${result ?? 'undefined'})`]);
             }
           }
-          ts.forEachChild(node, visit);
+          node.forEachChild(visit);
         }
         visit(file);
         if (!edits.length) return;

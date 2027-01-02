@@ -5,6 +5,8 @@ updates:
     groups:
       angular:
         patterns: ["@angular/*"]
+      vitest:
+        patterns: ["vitest", "@vitest/*"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
