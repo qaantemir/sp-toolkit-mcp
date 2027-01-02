@@ -71,8 +71,26 @@ test('public MCP discovery contract by access mode', async () => {
   }));
   const expected = JSON.parse(readFileSync('docs/release/tools.json', 'utf8'));
   const descriptions = JSON.parse(readFileSync('docs/release/descriptions-1.2.json', 'utf8'));
+  Object.assign(descriptions, JSON.parse(readFileSync('docs/release/descriptions-1.3.json', 'utf8')));
   for (const [name, description] of Object.entries(descriptions)) {
     expected.find((tool: {name: string}) => tool.name === name).description = description;
   }
-  expect(JSON.stringify(contract)).toBe(JSON.stringify(expected));
+  const fields = (name:string) => expected.find((t:{name:string})=>t.name===name).inputSchema.properties;
+  const {id,title,notes,priority,timeEstimate} = fields('update_task');
+  const bool = {type:'boolean'};
+  const object = (properties:object, required = Object.keys(properties)) =>
+    ({type:'object',properties,required,additionalProperties:false});
+  fields('archive_task').additionalIds = {type:'array',items:id,minItems:1,maxItems:19};
+  for (const name of ['batch_create_tasks','batch_update_tasks','batch_complete_tasks'])
+    fields(name).batchId = {...fields('archive_task').confirmationId,
+      description:'Use a fresh UUID per batch, required for copying. Reuse it with unchanged items and current expectedSeq to resume on this device.'};
+  Object.assign(fields('batch_complete_tasks'),{includeSubtasks:bool,reopen:bool});
+  const create = fields('batch_create_tasks').items;
+  create.items = {anyOf:[create.items,object({sourceId:id,projectId:id,title,includeSubtasks:bool,copyTags:bool},
+    ['sourceId','projectId'])]};
+  fields('batch_update_tasks').items.items = {anyOf:[
+    object({id,title,priority,notes,timeEstimate},['id']),object({id,targetProjectId:id}),
+    object({id,addTagId:id}),object({id,removeTagId:id}),object({id,date:fields('plan_for_day').date}),
+  ]};
+  expect(contract).toStrictEqual(expected);
 });

@@ -1,3 +1,11 @@
+# 1.3.0
+
+[Release notes](docs/en/release/notes-1.3.0.md)
+
+- Copy trees, edit, move, tag, plan, complete and reopen tasks in batches.
+- Resume non-destructive batches by `batchId` with per-step receipts. See [upgrade guidance](docs/en/release/upgrade.md).
+- Archive up to 20 completed roots under one confirmation plan.
+
 # 1.2.0
 
 [Release notes](docs/en/release/notes-1.2.0.md)

@@ -552,12 +552,12 @@ export const commands = {
     (s, p) => setTaskTag(s, p.id, p.tagId, false),
   ),
   archive_task: command(
-    'Archive a completed tree and historical sessions across all contexts. First dryRun, show the plan and stop. Wait for a new user message explicitly approving that plan before execution. Confirm the exact sessionDays. Requires SP_EXCLUSIVE_WRITER except for dryRun.',
-    { ...cascadeTarget, sessionDays: z.array(z.strictObject({
+    'Archive a completed tree and up to 19 additionalIds (completed roots) plus historical sessions across all contexts. First dryRun, show the plan and stop. Wait for a new user message explicitly approving that plan before execution. Confirm the exact sessionDays. Requires SP_EXCLUSIVE_WRITER except for dryRun.',
+    { ...cascadeTarget, additionalIds:z.array(id).min(1).max(19).optional(), sessionDays: z.array(z.strictObject({
       contextType:z.enum(['PROJECT','TAG']), id, date:z.iso.date(),
     })).max(500).optional() },
     (s, p) => {
-      const change = makeArchive(s,p.id,false);
+      const change = makeArchive(s,p.id,false,p.additionalIds);
       requireValid(p.dryRun || isDeepStrictEqual(archiveSessionDays(s),p.sessionDays ?? []), 'CONFLICT');
       return change;
     },
@@ -776,6 +776,7 @@ export async function execute(
   name: keyof typeof commands,
   input: Record<string, unknown>,
   allowDelete: boolean,
+  batch?: import('./outbox').Intent['batch'],
 ) {
   const cmd = commands[name];
   requireValid(!cmd.destructive || allowDelete, 'FORBIDDEN');
@@ -800,7 +801,7 @@ export async function execute(
     return {next,data:{id:name==='complete_task'?String(input.id):entityId,operationId:id,status:'confirmed'}};
   };
   if (pending) {
-    const { next, id, confirm } = await pending.resume(base, { name, input });
+    const { next, id, confirm } = await pending.resume(base, { name, input, ...(batch && {batch}) });
     await confirm();
     return finish(next,id,pending.entityId!);
   }
@@ -832,11 +833,13 @@ export async function execute(
       return { next:base, data:{id,status:'preview',affectedIds:[id],operationId:undefined,
         ...(name === 'delete_project' && {sessionDates:input.sessionDates ?? []})} };
     const task = base.state.task.entities[id] ?? expected.task.entities[id];
-    return {next: base, data: {id, status:'preview', affectedIds:[id,...(task.subTaskIds ?? [])],
+    const roots = [id,...(input.additionalIds as string[] ?? [])];
+    return {next: base, data: {id, status:'preview', affectedIds:name === 'archive_task' ? change.entityIds! : [id,...(task.subTaskIds ?? [])],
       ...(name === 'archive_task' && {sessionDays:archiveSessionDays(base.state)}),
-      timeSpent:task.timeSpent, operationId:undefined}};
+      timeSpent:name === 'archive_task' ? roots.reduce((sum,k)=>sum+(base.state.task.entities[k].timeSpent ?? 0),0)
+        : task.timeSpent, operationId:undefined}};
   }
-  const { next, id, confirm } = await pull.send(base, change, { name, input }, expected);
+  const { next, id, confirm } = await pull.send(base, change, { name, input, batch }, expected);
   requireValid(
     isDeepStrictEqual(expected.menuTree, next.state.menuTree) &&
       isDeepStrictEqual(expected.section, next.state.section) &&

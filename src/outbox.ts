@@ -6,7 +6,18 @@ import { DatabaseSync } from 'node:sqlite';
 import { decrypt, encrypt } from '../vendor/encryption';
 import { requireValid } from './state';
 
-export type Intent = { name: string; input: Record<string, unknown> };
+export type BatchStep = {
+  action: keyof typeof import('./commands').commands;
+  input: Record<string,unknown>;
+  itemIndex: number;
+  parent?: number;
+  task?: number;
+};
+export type Batch = {
+  root:string; request:string; seq:number; steps:BatchStep[];
+  results:{id:string;operationId:string;status:'confirmed'}[];
+};
+export type Intent = { name: string; input: Record<string, unknown>; batch?: {id:string; index:number} };
 export type Pending = {
   intent: Intent;
   body: string;
@@ -152,15 +163,57 @@ export function outbox(env: NodeJS.ProcessEnv, origin: string) {
     );
     requireValid(count === 1, 'CONFLICT');
   }
+  const batchSlot = (id:string) => key + ':batch:' + createHash('sha256').update(id).digest('hex');
+  const loadBatch = (id:string) => read<Batch>(batchSlot(id));
+  async function startBatch(id:string,value:Batch) {
+    const slot = batchSlot(id);
+    const sealed = await encrypt(JSON.stringify({binding,slot,value}),password);
+    const count = access(db=>db.prepare(
+      'INSERT OR IGNORE INTO pending SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM pending WHERE device=?)'
+    ).run(slot,sealed,key).changes);
+    requireValid(count===1,'CONFLICT');
+  }
+  async function accept(sealed:string,id:string,operationId:string) {
+    const head = await read<Pending>(key);
+    requireValid(head?.sealed===sealed,'OUTBOX');
+    const batch = head.value.intent.batch;
+    if (!batch) return confirmed(sealed);
+    const saved = await loadBatch(batch.id);
+    requireValid(saved && saved.value.results.length===batch.index,'OUTBOX');
+    const slot = batchSlot(batch.id);
+    const value = saved.value;
+    value.results.push({id,operationId,status:'confirmed'});
+    const updated = await encrypt(JSON.stringify({binding,slot,value}),password);
+    // A crash must never leave a confirmed create without its ID for subsequent children.
+    return access(db=>{
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        requireValid(db.prepare('DELETE FROM pending WHERE device=? AND sealed=?').run(key,sealed).changes===1,'OUTBOX');
+        requireValid(db.prepare('UPDATE pending SET sealed=? WHERE device=? AND sealed=?')
+          .run(updated,slot,saved.sealed).changes===1,'OUTBOX');
+        db.exec('COMMIT');
+        return true;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    });
+  }
   async function save(value: Pending, timer?: string) {
+    const batch = value.intent.batch;
+    const progress = batch && await loadBatch(batch.id);
+    if (batch) requireValid(progress && progress.value.results.length===batch.index &&
+      progress.value.steps[batch.index]?.action===value.intent.name && progress.value.root===value.root &&
+      progress.value.seq+batch.index===value.intent.input.expectedSeq,'CONFLICT');
     const sealed = await encrypt(JSON.stringify({ binding, value }), password);
     const count = access(
       (db) =>
         db
           .prepare(
-            'INSERT OR IGNORE INTO pending SELECT ?,? WHERE (SELECT sealed FROM pending WHERE device=?) IS ?',
+            `INSERT OR IGNORE INTO pending SELECT ?,? WHERE (SELECT sealed FROM pending WHERE device=?) IS ?
+             AND (SELECT sealed FROM pending WHERE device=?) IS ?`,
           )
-          .run(key, sealed, timerKey, timer ?? null).changes,
+          .run(key, sealed, timerKey, timer ?? null,batch ? batchSlot(batch.id) : null,progress?.sealed ?? null).changes,
     );
     requireValid(count === 1, 'PENDING');
     return sealed;
@@ -206,6 +259,9 @@ export function outbox(env: NodeJS.ProcessEnv, origin: string) {
     requireValid(count === 1, 'CONFLICT');
   }
   return {
+    startBatch,
+    loadBatch,
+    accept,
     save,
     replace,
     load: () => read<Pending>(key),

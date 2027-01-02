@@ -2,7 +2,7 @@
 
 [Русский](../ru/roadmap.md) · [Documentation](README.md)
 
-## Baseline — 1.2.0, released
+## Baseline — 1.3.0
 
 The goal is to let people manage Super Productivity (SP) data through MCP and
 continue in the official app without losing relationships, time history or
@@ -40,14 +40,14 @@ order, relationships and time totals after full replay and cached restart.
 Reject unsupported cases before submission. If acknowledgement is lost,
 reconcile the original operation without resubmitting under a new ID.
 
-## Next proposal — 1.3.0: task trees and bulk operations
+## 1.3.0: task trees and bulk operations
 
-Versions after 1.2.0 are planning targets without committed dates. Failures
+Versions after 1.3.0 are planning targets without committed dates. Failures
 that block replay or threaten data take precedence regardless of version.
 
 |Version · priority · status|Scope and dependencies|Acceptance|
 |---|---|---|
-|1.3.0 · high · proposed|Task trees, copying with children, bulk moves and tagging. Reuse relationship checks from 1.2.|SP Web confirms order and relationships. Partial failures identify applied items; retries do not duplicate them.|
+|1.3.0 · high · implemented|[Tree copies, batch edits, moves, tags, dates and archiving](features.md).|SP Web confirms order and relationships. Partial failures identify applied items; retries do not duplicate them.|
 |1.4.0 · high · proposed|Expand the [action catalog](research/operation-catalog.md), starting with unsupported transfers to Today. Implement replay for 1.2–1.3 before enabling corresponding writes.|For each added action, replay the SP journal from scratch and from cache and compare with Web. Unknown transitions still stop replay.|
 |1.5.0 · medium · proposed|Custom board columns and filters, sections, project and tag styling. Verify custom board formats.|Edits survive reopening in Web with order, filters and unrelated settings intact.|
 |1.6.0 · medium · proposed|Rule editing, occurrence forecasts and bulk planning. Establish SP calendar semantics first.|Compare dates at month boundaries, in leap years and across time zone or DST changes. Forecasting creates no tasks.|

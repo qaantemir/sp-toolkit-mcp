@@ -22,7 +22,7 @@
         "protocol": "legacy",
         "codemode": false,
         "timeout": { "startup": 120000 },
-        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.2.0"],
+        "command": ["npx", "--yes", "--ignore-scripts", "sp-toolkit-mcp@1.3.0"],
         "environment": {
           "SP_SYNC_URL": "{env:SP_SYNC_URL}",
           "SP_SYNC_TOKEN": "{env:SP_SYNC_TOKEN}",
@@ -84,7 +84,7 @@ mcp_servers:
 Равнозначная команда npm:
 
 ```json
-["npm", "exec", "--yes", "--ignore-scripts", "--package=sp-toolkit-mcp@1.2.0", "--", "sp-toolkit-mcp"]
+["npm", "exec", "--yes", "--ignore-scripts", "--package=sp-toolkit-mcp@1.3.0", "--", "sp-toolkit-mcp"]
 ```
 
 Используйте готовый `.tgz`, а не архив исходников GitHub или `git+https`. Не вводите обычный

@@ -4,7 +4,7 @@
 
 [Глоссарий восстановления](../../GLOSSARY.ru.md)
 
-**Текущая версия: [1.2.0](release/notes-1.2.0.md).** См. [смену статуса проектов](features.md),
+**Текущая версия: [1.3.0](release/notes-1.3.0.md).** См. [пакетные операции](features.md),
 [инструкцию по обновлению](release/upgrade.md) и [историю проверок](implementation-progress.md).
 
 Начните с [настройки в режиме чтения](../../README.ru.md#быстрый-старт), затем [подключите клиент](clients.md).
@@ -49,6 +49,8 @@
 
 | English | Русский |
 |---|---|
+| [Release 1.3.0](../en/release/notes-1.3.0.md) | [Версия 1.3.0](release/notes-1.3.0.md) |
+| [Candidate 1.3.0-rc.1](../en/release/notes-1.3.0-rc.1.md) | [Кандидат 1.3.0-rc.1](release/notes-1.3.0-rc.1.md) |
 | [Release 1.2.0](../en/release/notes-1.2.0.md) | [Версия 1.2.0](release/notes-1.2.0.md) |
 | [Release 1.1.0](../en/release/notes-1.1.0.md) | [Версия 1.1.0](release/notes-1.1.0.md) |
 | [Candidate 1.1.0-rc.1](../en/release/notes-1.1.0-rc.1.md) | [Кандидат 1.1.0-rc.1](release/notes-1.1.0-rc.1.md) |

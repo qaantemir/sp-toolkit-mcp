@@ -1,0 +1,6 @@
+{
+  "archive_task": "Archive a completed tree and up to 19 additionalIds (completed roots) plus historical sessions across all contexts. First dryRun, show the plan and stop. Wait for a new user message explicitly approving that plan before execution. Confirm the exact sessionDays. Requires SP_EXCLUSIVE_WRITER except for dryRun.",
+  "batch_create_tasks": "Create tasks or copy sourceId into projectId, optionally with subtasks and regular tags. Up to 20 writes including child edits and tags. Non-atomic.",
+  "batch_update_tasks": "Edit fields on leaves, move trees, add or remove a tag, or plan a future date. One operation per distinct task, up to 20. Non-atomic.",
+  "batch_complete_tasks": "Complete or reopen tasks. Set includeSubtasks for whole trees. Up to 20 status changes. Non-atomic."
+}

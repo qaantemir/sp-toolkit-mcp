@@ -46,6 +46,48 @@ scenarios](e2e-acceptance-matrix.md) · [check journal][progress].
 
 ## Tasks, lists and planning
 
+### Task batches in 1.3
+
+Use the current `expectedSeq` and preview with `dryRun:true`. For example:
+
+```json
+{"expectedSeq":42,"batchId":"c19aa13c-5683-49e3-8aed-8f669e23743e","dryRun":true,"items":[{"sourceId":"template","projectId":"target","includeSubtasks":true,"copyTags":true}]}
+```
+
+- `batch_create_tasks`: each copy starts open. The root comes first, then its
+  optional tags, then each child in source order, its notes/estimate update
+  (if needed) and its optional tags. No logs, schedules, links or attachments.
+  Parent estimates come from the copied children. Use `duplicate_task` for
+  the original single-leaf operation.
+- `batch_update_tasks`: one entry per distinct ID. Combine leaf fields `title`,
+  `notes`, `priority` and `timeEstimate` (ms), or supply exactly one of
+  `targetProjectId`, `addTagId`, `removeTagId`, `date` (future `YYYY-MM-DD`).
+- `batch_complete_tasks`: pass `includeSubtasks:true` for roots. Completion
+  processes children first; `reopen:true` starts with the root. Members already
+  in the target state are skipped; a fully unchanged tree returns `CONFLICT`.
+- `convert_to_subtask` also accepts regular tags and estimates. Logged time,
+  schedules and a second nesting level remain unsupported.
+- `archive_task`: `additionalIds` accepts up to 19 other completed roots in
+  the same operation. Review all roots, then descendants, total time and global
+  `sessionDays` under the [confirmation rules](security.md). Oversized conflict
+  footprints are rejected.
+
+The three non-destructive batches preflight up to 20 **writes**. `count`,
+`results`, zero-based `failedIndex` and `unattempted` refer to writes, not
+input rows. One tag costs one write. Use a fresh `batchId` UUID (required for
+copies). Preview does not reserve the ID. After interruption, repeat the same
+command and items on the same device with that UUID, current `expectedSeq`
+and no `dryRun`. MCP reconciles the pending operation and continues the plan.
+A completed ID returns the saved results. Changed inputs or an unrelated
+journal advance during a partial batch cause `CONFLICT`. A new UUID starts
+new work. Without a UUID there is no saved plan. There is no rollback.
+
+With `batchId`, `steps` maps each write to its zero-based `itemIndex`, `action`
+and status (`confirmed`, `unconfirmed` or `unattempted`). `results` contains
+the confirmed prefix in that order. Never assume an unconfirmed write failed.
+
+### Project status
+
 |Project state|Command|Result|
 |---|---|---|
 |Active, including open tasks|`archive_project`|Archived; tasks stay in their lists.|
@@ -74,12 +116,12 @@ concurrent changes.
 |`create_task`, `update_task`, `complete_task`, `reopen_task`, `duplicate_task`|IMPLEMENTED AND VERIFIED|[Task cycle][cycles], [collections and flows][domains], [reverse renaming in SP Web](cloud-browser.md): title, text, estimation, and leaf task completion. A single task copy within the same project without time history, dates, relationships, and attachments. In `--workspace` verified setting `priority: 3` and resetting via `null`.|
 |Other [task fields][task-model] and short syntax|PARTIAL|[Command][commands] changes the title, text, and priority (1–3 or `null`) also for the parent; only the estimate for a leaf task. An incoming `updateTask` with completion without `doneOn` uses the operation time; [basic Web][progress] confirmed the exact value on the latest client. For `wontDoOn`, `nestedUnderId`, `applyShortSyntax`, and undo deletion, requires SP.|
 |`set_subtask_visibility`|IMPLEMENTED AND VERIFIED|[Command][commands] for parent with children: `hide-all` → 2, `hide-done` → 1, `show` clears `_hideSubTasksMode`. All three entries verified in the cloud [`--editing --web`][domains], seq 621–623.|
-|`create_subtask`, `convert_to_subtask`, `convert_to_main_task`, `move_subtask`|IMPLEMENTED AND VERIFIED|[Web `--extended`][web] and [cloud `--editing`][progress]: two children, reorder by `afterTaskId` (`null` for first), transfer to a different parent with 60 000 ms, then move back. [Conversions](../../src/hierarchy.ts) are limited to an open leaf task with no schedule, tags, time or estimate in the same project. One level of nesting.|
+|`create_subtask`, `convert_to_subtask`, `convert_to_main_task`, `move_subtask`|IMPLEMENTED AND VERIFIED|[Web `--extended`][web] and [cloud `--editing`][progress]: two children, reorder by `afterTaskId` (`null` for first), transfer to a different parent with 60 000 ms, then move back. In 1.2 [conversions](../../src/hierarchy.ts) require an open leaf with no schedule, tags, time or estimate in the same project. One level of nesting.|
 |`move_task`, `reorder_tasks`, completion of tree|PARTIAL|[Web][web] verified moving a leaf and ordering in Inbox. `reorder_tasks` moves an open root without children to the main list outside sections. `move_task` has a `dryRun`; moving a tree between projects with parallel edit of child checked in [Compose][races]. `complete_task` requires completed children; `reopen_task` does not change their status.|
 |Keyboard shortcuts incoming|IMPLEMENTED AND VERIFIED|[Web `--keyboard`][web] → MCP: `Up`, `Down`, `ToTop`, `ToBottom` for two open rows in each of three lists: children of one parent, `PROJECT` (Inbox), `TAG` (`TODAY`). 12 shortcuts, cold stdio on seq 15. Original creators are invoked via store. [Sections, filters, regular tag and separate template update](research/keyboard-order.md) were not verified in this run.|
 |`delete_task`: leaf and `dryRun`|IMPLEMENTED AND VERIFIED|[Previous cycles][domains] and [laboratory][lab]: single `deleteTask`, preview with `affectedIds` and time. Removal requires an exact title and separate permission. Scheduling, deadlines, tags, non-empty notes and attachments, recurrences, and tracker links are excluded. Time is deleted together with the task.|
 |`delete_task`: tree and concurrency|PARTIAL|[Command][commands] requires ordered pairs of ID/title for all children (up to 100). A single [`deleteTasks`][delete-many] declares `entityIds` for root and children. `--editing --web` seq 635 and `--archive-tree --web` seq 686 confirmed deletion. For a leaf and tree [race with a new child](security.md#deletion-race) remains a critical concurrency constraint.|
-|`batch_create_tasks`, `batch_update_tasks`, `batch_complete_tasks`, `batch_delete_tasks`|IMPLEMENTED AND VERIFIED|[Two entries and dry-run][domains]; [second POST of three failed][lab], retry, replay by original ID, third not sent. Limit 20, update modifies only titles. Sequential operations without rollback: after `partial` check `results`, `failedIndex` and queue; remaining entries are held by the calling side.|
+|`batch_create_tasks`, `batch_update_tasks`, `batch_complete_tasks`, `batch_delete_tasks`|IMPLEMENTED AND VERIFIED|[Two entries and dry-run][domains]; [second POST of three failed][lab], retry, replay by original ID, third not sent. In 1.2 update modifies only titles. See the 1.3 changes above.|
 |`create_project`, `update_project`, `delete_project`|PARTIAL|[Projects](../../src/projects.ts): creation with backlog option, renaming except for Inbox. Deletion requires an empty isolated project, standard settings and exact title; the command sends `projectDeleteWins`. Active sessions are deleted only upon confirmation of all dates via `sessionDates` ([`--workspace`][domains]). Formatting and cascade operations — in SP.|
 |`archive_project`, `unarchive_project`, `complete_project`, `reopen_project`|PARTIAL|Starting with 1.2, archive and restore preserve task membership, backlog and notes. Completion also archives and requires all active-store tasks including children and backlog to be done at validation time. Reopen a completed project with `reopen_project`; its tasks stay done. No task cascade or server-side lock. Inbox excluded. In 1.1.0 these commands require empty isolated projects.|
 |`set_project_hidden` and renaming a non-empty project|IMPLEMENTED AND VERIFIED|Hiding and returning to the menu toggle the `isHiddenFromMenu` flag of a non-archived project, except Inbox. [Local Web](../../test/backlog.mjs) with two tasks confirmed both renaming and menu switching.|
@@ -115,7 +157,7 @@ concurrent changes.
 |`start_timer`, `get_active_timer`, `stop_timer`, `cancel_timer`|IMPLEMENTED AND VERIFIED|[Local session][flows], [SQLite](../../test/outbox.test.ts), [timer][domains]: one encrypted device timer. Stopping records up to 24 hours from the start of the day; cancellation discards the session. When an active timer exists in Compose, deletion, its batch preview, and adding a child are rejected. Another writer does not see the local session.|
 |`timeTracking`: `get_work_sessions`, `update_work_session`|PARTIAL|[Daily data `s/e/b/bt`][sessions] of a project or tag: start, end, number and duration of breaks. [Reading](../../src/sessions.ts) distinguishes `active`, `young` and `old`; editing is allowed only in the active state slice, if dates are not present in archives. In Web and cloud `--workspace` is validated for the project and break duration changes from 60 000 to 120 000 ms. These are separate context data, not work intervals per task.|
 |`archiveYoung`, `archiveOld`: `list_archived_tasks`, `get_archived_task`, `search_archive`, `archive_task`, `restore_task`|PARTIAL|[Archive][archive], [tests][atest], [domains][domains]: reading both stores, search by title. Confirmation of moving completed leaf tasks with `doneOn` to young and returning open with 60 000 ms. Return from both levels — to the end of the main list.|
-|Tree archiving and restoration, incoming `restoreToToday`|PARTIAL|[Archive][archive]: `dryRun`, one completed root and up to 999 children, standard tags and daily summaries. Attachments, recurrences, schedules, and section or Planner relationships are excluded. Upon restoration, only the root is opened; `restoreToToday` refers to the incoming variant ([module tests][atest]). [Enhanced `--archive-tree`][progress]: in Web, IndexedDB entries at seq 15/16 are verified, metadata of two children and 180,000 ms is checked, restoration and cleanup are performed, cold seq 22. The cloud cycle completed with cleanup.|
+|Tree archiving and restoration, incoming `restoreToToday`|PARTIAL|[Archive][archive]: `dryRun`, up to 20 completed roots in 1.3 (one in 1.2), 1,000 IDs including children, standard tags and daily summaries. Attachments, recurrences, schedules, and section or Planner relationships are excluded. Restore one root at a time; only the root is reopened. `restoreToToday` is incoming only ([module tests][atest]). [Earlier `--archive-tree`][progress]: Web verified IndexedDB at seq 15/16, two children, 180,000 ms, restoration and cleanup, cold seq 22. The single-tree cloud cycle completed with cleanup.|
 |`archive_task` with non-empty active `timeTracking`|IMPLEMENTED AND VERIFIED|[SP Effect](research/archive-tracking.md) affects historical days **of all projects and tags**, even those not linked to the task. [Preview][commands] returns `sessionDays` separately from `affectedIds`; for moving, a precise list in the same order (up to 500) and separate permission are required. Only days ending by UTC ≥36 hours before the operation time are allowed, without differing entries in young. `restore_task` does not return sessions. `--archive-tracking` confirmed two contexts in IndexedDB and cold seq 8.|
 |Incoming `[Archive] Flush Young to Old`|IMPLEMENTED AND VERIFIED|[Web, IndexedDB][producer]: `ARCHIVE_DB_MATCH 33` — task aged 22 days with 60 000 ms present only in old, both labels updated. Threshold 21 days, time from action. Parent move with children **between archives** and session day merging verified [separately in unit][atest]. No commands for starting flush or self-scheduled service.|
 |Incoming `[Archive] Compress Archive`|IMPLEMENTED AND VERIFIED|[Web seq 46](research/archive-compress.md): deletion of note from archived leaf with preservation of 60 000 ms. `--archive-compress-tree` seq 11: two children were removed, parent and worklog preserved for 180 000 ms, IndexedDB and cold replay verified. `--archive-issue` seq 2: service fields were removed, issueId and issueType were preserved. Start of [compression][archive-actions] — in SP.|

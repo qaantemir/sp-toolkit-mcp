@@ -44,7 +44,7 @@ export function moveSubtask(s: State, taskId: string, targetTaskId: string, afte
   return {...change(move, taskId, {taskId, srcTaskId, targetTaskId, afterTaskId}), opType: 'MOV'};
 }
 
-function plain(s: State, id: string) {
+function plain(s: State, id: string, allowTagsAndEstimate = false) {
   const t = s.task.entities[id];
   requireValid(t?.id === id && t.subTaskIds, 'REFERENCE');
   requireValid(
@@ -57,9 +57,10 @@ function plain(s: State, id: string) {
       !t.dueWithTime &&
       !t.reminderId &&
       !t.remindAt &&
-      !t.tagIds.length &&
+      (allowTagsAndEstimate ? t.tagIds.every(k=>!['TODAY','EM_IMPORTANT','EM_URGENT','KANBAN_IN_PROGRESS'].includes(k)
+        && s.tag.entities[k]?.taskIds?.includes(id)) : !t.tagIds.length) &&
       t.timeSpent === 0 &&
-      t.timeEstimate === 0 &&
+      (allowTagsAndEstimate || t.timeEstimate === 0) &&
       t.timeSpentOnDay &&
       !Object.keys(t.timeSpentOnDay).length,
     'UNSUPPORTED',
@@ -68,7 +69,7 @@ function plain(s: State, id: string) {
 }
 
 function standalone(s: State, id: string) {
-  const t = plain(s, id);
+  const t = plain(s, id, true);
   requireValid(
     !t.parentId && !t.subTaskIds?.length && s.project.entities[t.projectId]?.taskIds?.includes(id),
     'HIERARCHY',

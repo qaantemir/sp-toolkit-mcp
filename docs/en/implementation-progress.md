@@ -5,6 +5,33 @@
 Short build identifiers below are archive SHA-256 prefixes. The [production](readiness-report.md)
 and [publication](release/public-release-readiness.md) assessments apply to 1.0.0 only.
 
+## 1.3.0-rc.1 · final regression
+
+Compose including benchmarks: 555 passed, 4 skipped, 98.89% line coverage.
+Installed package including OpenCode and Hermes: 18/18. SP Web: 23/23.
+After 14 profiles the temporary filesystem quota prevented building the calendar
+test helper. The remaining nine passed using a different build directory.
+
+## 1.3.0-dev.0 · local verification
+
+After review, isolated Compose passed 553 tests with 5 skipped and 98.89%
+line coverage. The installed package passed 18/18 lab and client checks.
+Separate recovery checks verified that a resumed copy uses the confirmed
+parent and child IDs and that a restricted profile cannot retrieve the batch.
+SP Web passed `archive-tree`, `extended`, `base` and `planner` after review.
+The Web store confirmed child order and parent links. The planner scenario
+moved two tasks between projects and scheduled both for a future date.
+
+### Before review
+
+Isolated Compose: 551 passed, 5 skipped, 98.92% line coverage. The installed
+package passed 18/18 lab and client checks, including OpenCode and Hermes.
+The [recovery tests](../../test/recovery.test.ts) cover a lost tag acknowledgement
+during copying and reconciliation by operation ID without a second copy.
+SP Web passed `archive-tree`, `base` and `extended`. The [tree scenario](../../test/domains.mjs)
+checks child order, batch edits, completion, reopening and archiving two roots together.
+This browser run preceded the final batch profile and protected-title checks.
+
 ## 1.2.0 · published
 
 [npm](https://www.npmjs.com/package/sp-toolkit-mcp/v/1.2.0) ·

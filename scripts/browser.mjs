@@ -613,6 +613,15 @@ try {
         if (rows[i].lastTimeTrackingFlush!==stored.lastTimeTrackingFlush) throw Error('LAB_REPLAY');
       }
       report(name.endsWith('_tree')?'TREE_DB_MATCH':'ARCHIVE_DB_MATCH',seq);
+    } else if (name==='copy_tree') {
+      const actual = await app.page.evaluate(([root,...children])=>{
+        let value;
+        window.__e2eTestHelpers.store.subscribe(({tasks:{entities}})=>{
+          value = [entities[root].subTaskIds,children.map(k=>entities[k].parentId)];
+        }).unsubscribe();
+        return value;
+      },ids);
+      if (!isDeepStrictEqual(actual,[ids.slice(1),ids.slice(1).map(()=>ids[0])])) throw Error('LAB_REPLAY');
     } else if (name==='generate_tree') {
       if (ids.some(k=>!latest.state.task.entities[k])) throw Error('LAB_REPLAY');
     } else if (Array.isArray(ids)) {

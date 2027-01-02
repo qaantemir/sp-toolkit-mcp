@@ -11,6 +11,7 @@ for (const file of globSync('docs/**/*.md')) pages.set(file, readFileSync(file, 
 const tools = JSON.parse(readFileSync('docs/release/tools.json', 'utf8'));
 const count = tools.length;
 const descriptions = JSON.parse(readFileSync('docs/release/descriptions-1.2.json', 'utf8'));
+Object.assign(descriptions, JSON.parse(readFileSync('docs/release/descriptions-1.3.json', 'utf8')));
 const reference = new Map([...pages.get('docs/en/tools-reference.md').matchAll(/^## (\w+)\n\n([^\n]+)/gm)]
   .map(([,name,text]) => [name,text]));
 for (const tool of tools)

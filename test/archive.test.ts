@@ -50,6 +50,19 @@ function fixture() {
   );
 }
 
+test('bulk archive declares roots before children and rejects partial footprints', () => {
+  const s = family();
+  const args = {expectedSeq:1,id:'a',additionalIds:['b']};
+  const op = commands.archive_task.prepare(s,args);
+  expect(op.entityIds).toEqual(['a','b','d','c','e']);
+  expect(()=>applyArchive(s,{...op,entityIds:['a','b']},op.payload)).toThrow('REFERENCE');
+  expect(()=>commands.archive_task.prepare(s,{...args,additionalIds:['a']})).toThrow('INVALID_PARAMS');
+  const moved = apply(s,op,op.payload);
+  expect(moved.task.ids).toEqual([]);
+  expect(moved.tag.entities.x.taskIds).toEqual([]);
+  expect(moved.archiveYoung!.task.ids).toEqual(['a','b','c','d','e','z']);
+});
+
 function family() {
   const s = fixture();
   const tasks = s.task.entities;

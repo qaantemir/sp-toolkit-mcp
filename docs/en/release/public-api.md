@@ -2,7 +2,14 @@
 
 [Русский](../../ru/release/public-api.md) · [Documentation](../README.md)
 
-**Current 1.2 catalog:** [all 164 tools](../tools-reference.md) · [access levels](../tool-matrix.md).
+**1.3 catalog:** [all 164 tools](../tools-reference.md) · [access levels](../tool-matrix.md).
+Version 1.3 adds [four descriptions](../../release/descriptions-1.3.json)
+and optional inputs or item variants for three task batches and `archive_task`.
+The [discovery test](../../../test/public-api.test.ts) checks these changes against
+the frozen contract. Existing inputs and result schemas remain valid.
+With `batchId`, [batch execution results](../features.md) additionally include
+the UUID and ordered `steps` (`itemIndex`, `action`, `status`). A failure on
+the first write may return `partial` with an empty `results` array.
 For the actual tools enabled in a client, use `tools/list`. The JSON below is a historical baseline.
 
 **1.0.0 index:** [tools, inputs and annotations](../../release/tools.json) ·

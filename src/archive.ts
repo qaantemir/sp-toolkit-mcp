@@ -74,7 +74,7 @@ const root = child.omit({ parentId: true }).extend({
 const tree = z.strictObject({ task: root, subTasks: children });
 const envelope = z.strictObject({
   actionPayload: z.union([
-    z.strictObject({ tasks: z.tuple([root.required({ subTasks: true })]) }),
+    z.strictObject({ tasks: z.array(root.required({ subTasks: true })).min(1).max(20) }),
     tree.extend({
       task: root.extend({ dueDay: z.iso.date().optional() }),
       restoreToToday: z
@@ -251,11 +251,18 @@ export function makeArchive(
   s: State,
   id: string,
   restore: boolean,
+  additionalIds: string[] = [],
 ): Change & { timestamp?: number } {
   const timestamp = Date.now();
-  const { task, subTasks, members, ids, sessions } = prepare(s, id, restore, timestamp);
+  const roots = [id,...additionalIds];
+  requireValid((!restore || !additionalIds.length) && roots.length <= 20 &&
+    new Set(roots).size === roots.length, 'INVALID_PARAMS');
+  const trees = roots.map(k => prepare(s,k,restore,timestamp));
+  const { task, subTasks, sessions } = trees[0];
+  const ids = [...roots,...trees.flatMap(t=>t.task.subTaskIds)];
+  requireValid(restore || ids.length <= SUPER_SYNC_MAX_ENTITY_IDS_PER_OP, 'RESULT_LIMIT');
   requireValid(
-    members.every((t) => !/^SP-TEST-/i.test(t.title.trim())),
+    trees.every(({members}) => members.every((t) => !/^SP-TEST-/i.test(t.title.trim()))),
     'FORBIDDEN',
   );
   return {
@@ -267,7 +274,7 @@ export function makeArchive(
     entityType: 'TASK',
     opType: 'UPD',
     payload: {
-      actionPayload: restore ? { task, subTasks } : { tasks: [{ ...task, subTasks }] },
+      actionPayload: restore ? { task, subTasks } : { tasks: trees.map(t=>({...t.task,subTasks:t.subTasks})) },
       entityChanges: [],
     },
   };
@@ -379,6 +386,22 @@ export function applyArchive(s: State, op: ArchiveMeta, payload: unknown): State
     'REFERENCE',
   );
   const restore = op.actionType === undo;
+  const parsed = envelope.safeParse(payload);
+  requireValid(parsed.success, 'DELTA');
+  const a = parsed.data.actionPayload;
+  if ('tasks' in a && a.tasks.length > 1) {
+    // SP declares all roots before descendants. Never accept a truncated conflict footprint.
+    const ids = [...a.tasks.map(t=>t.id),...a.tasks.flatMap(t=>t.subTaskIds)];
+    requireValid(!restore && id === ids[0] && ids.length <= SUPER_SYNC_MAX_ENTITY_IDS_PER_OP &&
+      new Set(ids).size === ids.length && isDeepStrictEqual(op.entityIds,ids), 'REFERENCE');
+    let next = s;
+    for (const t of a.tasks)
+      next = applyArchive(next,{...op,entityId:t.id,entityIds:[t.id,...t.subTaskIds]},
+        {actionPayload:{tasks:[t]},entityChanges:[]});
+    const bulk = reduce({...s,tasks:s.task,projects:s.project},{type:move,...a});
+    requireValid(isDeepStrictEqual(next.task,bulk.tasks),'REDUCER');
+    return next;
+  }
   const { key, archive, task, subTasks, project, tags, ids, sessions } = prepare(
     s,
     id,
@@ -389,9 +412,6 @@ export function applyArchive(s: State, op: ArchiveMeta, payload: unknown): State
     isDeepStrictEqual(op.entityIds === undefined ? [id] : op.entityIds, restore ? [id] : [...ids]),
     'REFERENCE',
   );
-  const parsed = envelope.safeParse(payload);
-  requireValid(parsed.success, 'DELTA');
-  const a = parsed.data.actionPayload;
   const fromArchive = 'task' in a;
   requireValid(restore === fromArchive, 'DELTA');
   const today = fromArchive ? a.restoreToToday : undefined;
