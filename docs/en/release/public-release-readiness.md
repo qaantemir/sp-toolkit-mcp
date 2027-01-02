@@ -2,6 +2,8 @@
 
 [Русский](../../ru/release/public-release-readiness.md) · [Documentation](../README.md)
 
+> Historical report. These checksums apply only to 1.0.0. See [later releases](../implementation-progress.md).
+
 **GO for manual GitHub release.** Use the single working repository `sp-toolkit-mcp`, branch `main`. [Owner instructions](process.md). Never push the private archive. Publishing to npm requires separate approval.
 
 Source commit: `b41fc01929cf989ed26f43a9e0c7f9e9b2039d0e`. The next commit changes only the two reports.

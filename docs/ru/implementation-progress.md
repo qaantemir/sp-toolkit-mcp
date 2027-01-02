@@ -3,7 +3,17 @@
 [English](../en/implementation-progress.md) · [Документация](README.md)
 
 Короткие идентификаторы сборок ниже — префиксы SHA-256 архивов, не Git-коммиты.
-Текущие решения: [production](readiness-report.md) и [публичная сборка](release/public-release-readiness.md).
+Оценки [готовности к эксплуатации](readiness-report.md) и [публикации](release/public-release-readiness.md) относятся только к 1.0.0.
+
+## 1.2.0 · опубликована
+
+[npm](https://www.npmjs.com/package/sp-toolkit-mcp/v/1.2.0) ·
+[GitHub Release и контрольные суммы](https://github.com/qaantemir/sp-toolkit-mcp/releases/tag/v1.2.0).
+В [процессе выпуска](https://github.com/qaantemir/sp-toolkit-mcp/actions/runs/53241828100)
+прошли проверки сборки и стенда. После приёма пакета npm скачивание вернуло
+HTTP 404. Когда архив стал доступен, его побайтово сверили с одобренной сборкой,
+а `npx` подтвердил версию 1.2.0. Выпуск на GitHub завершили вручную.
+Числа ниже относятся к RC.
 
 ## 1.2.0-rc.1
 

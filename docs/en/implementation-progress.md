@@ -2,8 +2,18 @@
 
 [Русский](../ru/implementation-progress.md) · [Documentation](README.md)
 
-Short build identifiers below — SHA-256 prefixes of archives, not Git commits. Current builds:
-[production](readiness-report.md) and [public build](release/public-release-readiness.md).
+Short build identifiers below are archive SHA-256 prefixes. The [production](readiness-report.md)
+and [publication](release/public-release-readiness.md) assessments apply to 1.0.0 only.
+
+## 1.2.0 · published
+
+[npm](https://www.npmjs.com/package/sp-toolkit-mcp/v/1.2.0) ·
+[GitHub Release and checksums](https://github.com/qaantemir/sp-toolkit-mcp/releases/tag/v1.2.0).
+The [release run](https://github.com/qaantemir/sp-toolkit-mcp/actions/runs/53241828100)
+passed verification and lab tests, then failed on HTTP 404 after npm accepted
+the upload. Once available, the public archive matched the approved bundle
+byte for byte and `npx` reported 1.2.0. The GitHub release was completed manually.
+The figures below belong to the RC.
 
 ## 1.2.0-rc.1
 

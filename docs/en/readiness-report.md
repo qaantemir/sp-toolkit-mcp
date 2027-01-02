@@ -2,6 +2,8 @@
 
 [Русский](../ru/readiness-report.md) · [Documentation](README.md)
 
+> Historical assessment of 1.0.0 only. For later versions see the [verification history](implementation-progress.md).
+
 ## 29.12.2026 · local 1.0.0 — GO for the agreed profile
 
 **Production Readiness: 95/100.** [Package, SHA-256 and limits](release/local-1.0.0.md) ·

@@ -1,6 +1,16 @@
-# Upgrading alpha.3 → beta.1 → rc.1 → 1.0.0
+# Upgrading SP Toolkit MCP
 
 [Русский](../../ru/release/upgrade.md) · [Documentation](../README.md)
+
+## 1.1 → 1.2
+
+Stop the old server and keep `SP_CLIENT_ID`, `SP_STATE_DIR` and the outbox.
+Update the [client command](../clients.md) and restart. The 1.1 checkpoint
+lacks the preceding project edit needed for concurrent replay. The first
+online sync rebuilds it automatically. No server migration or manual cleanup
+is needed. See [project operations and limitations](../features.md).
+
+## Earlier upgrades: alpha.3 → beta.1 → rc.1 → 1.0.0
 
 When switching from `supersync-mcp` to `sp-toolkit-mcp`, stop the old process. An existing `~/.local/state/supersync-mcp` is reused in place, including the queue and timer. New installs use `~/.local/state/sp-toolkit-mcp`. If both exist, set `SP_STATE_DIR` explicitly. Set it to the actual path before backup.
 

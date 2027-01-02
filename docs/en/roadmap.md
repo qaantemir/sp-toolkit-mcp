@@ -2,7 +2,7 @@
 
 [Русский](../ru/roadmap.md) · [Documentation](README.md)
 
-## Baseline — 1.1.0, released
+## Baseline — 1.2.0, released
 
 The goal is to let people manage Super Productivity (SP) data through MCP and
 continue in the official app without losing relationships, time history or
@@ -40,7 +40,7 @@ order, relationships and time totals after full replay and cached restart.
 Reject unsupported cases before submission. If acknowledgement is lost,
 reconcile the original operation without resubmitting under a new ID.
 
-## Proposed sequence
+## Next proposal — 1.3.0: task trees and bulk operations
 
 Versions after 1.2.0 are planning targets without committed dates. Failures
 that block replay or threaten data take precedence regardless of version.

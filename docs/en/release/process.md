@@ -1,8 +1,16 @@
-# GitHub publication runbook · 1.0.0
+# Publishing to npm and GitHub
 
 [Русский](../../ru/release/process.md) · [Documentation](../README.md)
 
 ## Subsequent stable releases
+
+Before merging, update the English and Russian changelogs, installation and
+[client examples](../clients.md), release notes, indexes, [roadmap](../roadmap.md),
+feature limits and upgrade guidance. Review translations and new evidence;
+never carry forward a previous release's test results as new ones.
+Regenerate with `npm run docs` and `node scripts/matrix.mjs`, inspect the diff,
+then run `npm run docs:check` and the public API tests. After publication record
+the release links and actual verification results in [history](../implementation-progress.md).
 
 `1.0.0` is already public. The manual first-release procedure below is historical.
 Submit a PR with the new version, lockfile, both READMEs and
