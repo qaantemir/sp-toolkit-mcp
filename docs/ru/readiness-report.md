@@ -2,6 +2,8 @@
 
 [English](../en/readiness-report.md) · [Документация](README.md)
 
+> Архивная оценка только для 1.0.0. Для следующих версий см. [историю проверок](implementation-progress.md).
+
 ## 29.12.2026 · локальный 1.0.0 — GO для согласованного профиля
 
 **Production Readiness: 95/100.** [Пакет, SHA-256 и ограничения](release/local-1.0.0.md)

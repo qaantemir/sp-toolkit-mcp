@@ -84,7 +84,13 @@ const intro = ru ? `# Готовность ${names.length} инструмент�
 
 [English](../en/tool-matrix.md) · [Документация](README.md)
 
-Каталог 1.0.0: ${rows.filter(r=>r.includes('| SUPPORTED |')).length} SUPPORTED,
+**Каталог 1.2.0.** Имена и права относятся к текущему полному профилю.
+В [1.2.0](release/notes-1.2.0.md) архивирование, восстановление, завершение и
+повторное открытие доступны для непустых проектов. См. [проверки RC и выпуска](implementation-progress.md).
+Результаты по отдельным инструментам ниже накоплены за несколько версий;
+PASS не означает повторную облачную проверку нового сценария.
+
+Историческая классификация 1.0.0: ${rows.filter(r=>r.includes('| SUPPORTED |')).length} SUPPORTED,
 ${rows.filter(r=>r.includes('| RESTRICTED |')).length} RESTRICTED. [Границы облачной проверки RC](live.md#кандидат-100-rc1-cd684502).
 SUPPORTED — проверенный контракт в границах [функций](features.md), RESTRICTED —
 нужен X, либо общая конфигурация проверена только локально, либо чтение без отдельной
@@ -117,7 +123,13 @@ RO — по умолчанию, RW — read-write, D — отдельное ра
 
 [Русский](../ru/tool-matrix.md) · [Documentation](README.md)
 
-1.0.0 catalog: ${rows.filter(r=>r.includes('| SUPPORTED |')).length} SUPPORTED,
+**1.2.0 catalog.** Names and permissions describe the current full profile.
+[1.2.0](release/notes-1.2.0.md) supports archiving, restoring, completing and
+reopening populated projects. See [RC and release checks](implementation-progress.md).
+Per-tool results below span multiple versions; PASS does not imply a new
+cloud verification of the expanded scenario.
+
+Historical 1.0.0 classification: ${rows.filter(r=>r.includes('| SUPPORTED |')).length} SUPPORTED,
 ${rows.filter(r=>r.includes('| RESTRICTED |')).length} RESTRICTED. [RC cloud coverage](live.md#candidate-100-rc1-cd684502).
 SUPPORTED means a verified contract within the [feature limits](features.md).
 RESTRICTED means X is required, shared settings were tested only locally,
@@ -148,10 +160,13 @@ and [races and retries](../../test/races.ts).
   All queries ran again after rebuild. Basic task and note cycles were also compared against cold replay.
   For two shared operations, BLOCKED means modifying other people's data was prohibited; there was no cleanup step.`;
 
-writeFileSync(`docs/${lang}/tool-matrix.md`,`${intro}
+const file = `docs/${lang}/tool-matrix.md`;
+const content = `${intro}
 
 | ${columns.join(' | ')} |
 |${columns.map(()=>'---').join('|')}|
 ${rows.join('\n')}
-`);
+`;
+if (process.argv.includes('--check')) assert(readFileSync(file, 'utf8') === content, `Regenerate ${file} with node scripts/matrix.mjs`);
+else writeFileSync(file, content);
 }

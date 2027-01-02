@@ -46,6 +46,17 @@ scenarios](e2e-acceptance-matrix.md) · [check journal][progress].
 
 ## Tasks, lists and planning
 
+|Project state|Command|Result|
+|---|---|---|
+|Active, including open tasks|`archive_project`|Archived; tasks stay in their lists.|
+|Archived but not completed|`unarchive_project`|Active again.|
+|Active, no unfinished tasks or subtasks in either list|`complete_project`|Completed and archived.|
+|Completed|`reopen_project`|Active again; task statuses unchanged.|
+
+These are ordinary `read-write` commands. Use the project ID and current
+`expectedSeq`. Hiding a project affects only the menu. Deletion still requires
+an isolated empty project, additional permissions and confirmation.
+
 In 1.2 the unfinished-task check runs before submission and does not lock
 other devices. A task added concurrently with project completion may remain
 open in the completed project. On `APPLIED_REFRESH`, refresh the project and
